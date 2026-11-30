@@ -1,0 +1,116 @@
+import { DarkTheme, NavigationContainer } from '@react-navigation/native';
+import { createNativeStackNavigator } from '@react-navigation/native-stack';
+import { createBottomTabNavigator } from '@react-navigation/bottom-tabs';
+
+import type { MainTabParamList, RootStackParamList } from './types';
+import { colors } from '../theme';
+import { TabBar } from '../components/app';
+import LoginScreen from '../screens/auth/LoginScreen';
+import SignUpScreen from '../screens/auth/SignUpScreen';
+import ForgotPasswordScreen from '../screens/auth/ForgotPasswordScreen';
+import ResetPasswordScreen from '../screens/auth/ResetPasswordScreen';
+import TermsScreen from '../screens/onboarding/TermsScreen';
+import SportSelectScreen from '../screens/onboarding/SportSelectScreen';
+import PositionSelectScreen from '../screens/onboarding/PositionSelectScreen';
+import AthleteProfileScreen from '../screens/onboarding/AthleteProfileScreen';
+import TrainingGoalScreen from '../screens/onboarding/TrainingGoalScreen';
+import SeasonScreen from '../screens/onboarding/SeasonScreen';
+import ProgramBuildScreen from '../screens/onboarding/ProgramBuildScreen';
+import DashboardScreen from '../screens/workout/DashboardScreen';
+import WorkoutScreen from '../screens/workout/WorkoutScreen';
+import SwapExerciseSheet from '../screens/workout/SwapExerciseSheet';
+import FormVideoModal from '../screens/workout/FormVideoModal';
+import ThreeRMTestScreen from '../screens/workout/ThreeRMTestScreen';
+import GameDayScreen from '../screens/workout/GameDayScreen';
+import WorkoutCompleteScreen from '../screens/workout/WorkoutCompleteScreen';
+import CalendarScreen from '../screens/calendar/CalendarScreen';
+import EventSheet from '../screens/calendar/EventSheet';
+import SkillsScreen from '../screens/calendar/SkillsScreen';
+import PracticePlanScreen from '../screens/calendar/PracticePlanScreen';
+import ArmCareScreen from '../screens/calendar/ArmCareScreen';
+import ProgressScreen from '../screens/progress/ProgressScreen';
+import LogMetricSheet from '../screens/progress/LogMetricSheet';
+import NutritionScreen from '../screens/nutrition/NutritionScreen';
+import AddFoodSheet from '../screens/nutrition/AddFoodSheet';
+import SettingsScreen from '../screens/account/SettingsScreen';
+import EditProfileScreen from '../screens/account/EditProfileScreen';
+import NotificationsScreen from '../screens/account/NotificationsScreen';
+import SubscriptionScreen from '../screens/account/SubscriptionScreen';
+import PaywallScreen from '../screens/account/PaywallScreen';
+import DeleteAccountScreen from '../screens/account/DeleteAccountScreen';
+import DeletionScheduledScreen from '../screens/account/DeletionScheduledScreen';
+import ComingSoonScreen from '../screens/ComingSoonScreen';
+
+const Stack = createNativeStackNavigator<RootStackParamList>();
+const Tabs = createBottomTabNavigator<MainTabParamList>();
+
+const theme = {
+  ...DarkTheme,
+  colors: { ...DarkTheme.colors, background: colors.bg, card: colors.bg, primary: colors.gold, text: colors.text },
+};
+
+const overlay = { presentation: 'transparentModal', animation: 'fade', contentStyle: { backgroundColor: 'transparent' } } as const;
+
+function MainTabs() {
+  return (
+    <Tabs.Navigator tabBar={(props) => <TabBar {...props} />} screenOptions={{ headerShown: false }}>
+      <Tabs.Screen name="Home" component={DashboardScreen} />
+      <Tabs.Screen
+        name="WorkoutTab"
+        component={ComingSoonScreen}
+        listeners={({ navigation }) => ({
+          // The Workout tab opens the full-screen session rather than switching tabs.
+          tabPress: (e) => {
+            e.preventDefault();
+            navigation.getParent()?.navigate('Workout');
+          },
+        })}
+      />
+      <Tabs.Screen name="CalendarTab" component={CalendarScreen} />
+      <Tabs.Screen name="NutritionTab" component={NutritionScreen} />
+      <Tabs.Screen name="ProgressTab" component={ProgressScreen} />
+    </Tabs.Navigator>
+  );
+}
+
+export default function RootNavigator() {
+  return (
+    <NavigationContainer theme={theme}>
+      <Stack.Navigator screenOptions={{ headerShown: false, contentStyle: { backgroundColor: colors.bg } }}>
+        <Stack.Screen name="Login" component={LoginScreen} />
+        <Stack.Screen name="SignUp" component={SignUpScreen} />
+        <Stack.Screen name="ForgotPassword" component={ForgotPasswordScreen} />
+        <Stack.Screen name="ResetPassword" component={ResetPasswordScreen} />
+        <Stack.Screen name="Terms" component={TermsScreen} />
+        <Stack.Screen name="SportSelect" component={SportSelectScreen} />
+        <Stack.Screen name="PositionSelect" component={PositionSelectScreen} />
+        <Stack.Screen name="AthleteProfile" component={AthleteProfileScreen} />
+        <Stack.Screen name="TrainingGoal" component={TrainingGoalScreen} />
+        <Stack.Screen name="Season" component={SeasonScreen} />
+        <Stack.Screen name="ProgramBuild" component={ProgramBuildScreen} options={{ gestureEnabled: false }} />
+
+        <Stack.Screen name="Main" component={MainTabs} options={{ gestureEnabled: false }} />
+        <Stack.Screen name="Workout" component={WorkoutScreen} />
+        <Stack.Screen name="SwapExercise" component={SwapExerciseSheet} options={overlay} />
+        <Stack.Screen name="FormVideo" component={FormVideoModal} options={overlay} />
+        <Stack.Screen name="ThreeRMTest" component={ThreeRMTestScreen} />
+        <Stack.Screen name="GameDay" component={GameDayScreen} />
+        <Stack.Screen name="WorkoutComplete" component={WorkoutCompleteScreen} options={{ gestureEnabled: false }} />
+
+        <Stack.Screen name="EventSheet" component={EventSheet} options={overlay} />
+        <Stack.Screen name="Skills" component={SkillsScreen} />
+        <Stack.Screen name="PracticePlan" component={PracticePlanScreen} />
+        <Stack.Screen name="ArmCare" component={ArmCareScreen} />
+        <Stack.Screen name="AddFood" component={AddFoodSheet} options={overlay} />
+        <Stack.Screen name="LogMetric" component={LogMetricSheet} options={overlay} />
+        <Stack.Screen name="Settings" component={SettingsScreen} />
+        <Stack.Screen name="EditProfile" component={EditProfileScreen} />
+        <Stack.Screen name="Notifications" component={NotificationsScreen} />
+        <Stack.Screen name="Subscription" component={SubscriptionScreen} />
+        <Stack.Screen name="Paywall" component={PaywallScreen} options={{ presentation: 'fullScreenModal' }} />
+        <Stack.Screen name="DeleteAccount" component={DeleteAccountScreen} />
+        <Stack.Screen name="DeletionScheduled" component={DeletionScheduledScreen} options={{ gestureEnabled: false }} />
+      </Stack.Navigator>
+    </NavigationContainer>
+  );
+}

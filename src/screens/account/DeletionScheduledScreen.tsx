@@ -1,0 +1,72 @@
+import { StyleSheet, Text, View } from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
+import type { NativeStackScreenProps } from '@react-navigation/native-stack';
+
+import type { RootStackParamList } from '../../navigation/types';
+import { colors, fonts } from '../../theme';
+import { OutlineButton } from '../../components/ui';
+import { Footer, GlowCard, GoldButton } from '../../components/app';
+import { longDate, useAccount } from '../../state/account';
+import { ClockRedLg, RefreshGold } from '../../assets/icons';
+
+type Props = NativeStackScreenProps<RootStackParamList, 'DeletionScheduled'>;
+
+export default function DeletionScheduledScreen({ navigation }: Props) {
+  const { state, restore } = useAccount();
+  const when = state.deletionOn ? longDate(state.deletionOn) : '';
+
+  return (
+    <SafeAreaView style={s.screen} edges={['top', 'left', 'right']}>
+      <View style={s.body}>
+        <View style={s.icon}>
+          <ClockRedLg width={44} height={44} />
+        </View>
+        <Text style={s.title}>Account scheduled for deletion</Text>
+        <Text style={s.lead}>
+          Your data will be permanently deleted on <Text style={{ fontFamily: fonts.bold, color: colors.text }}>{when}</Text>. Log in before then if you
+          change your mind.
+        </Text>
+
+        <GlowCard style={s.restore}>
+          <View style={s.restoreHead}>
+            <RefreshGold width={18} height={18} />
+            <Text style={s.restoreTitle}>Restore your account?</Text>
+          </View>
+          <Text style={s.restoreBody}>Your account is scheduled for deletion on {when}.</Text>
+          <GoldButton
+            label="Restore"
+            style={{ marginTop: 12 }}
+            onPress={() => {
+              restore();
+              navigation.reset({ index: 0, routes: [{ name: 'Main' }] });
+            }}
+          />
+        </GlowCard>
+      </View>
+      <Footer>
+        <OutlineButton label="OK" onPress={() => navigation.reset({ index: 0, routes: [{ name: 'Login' }] })} />
+      </Footer>
+    </SafeAreaView>
+  );
+}
+
+const s = StyleSheet.create({
+  screen: { flex: 1, backgroundColor: colors.bg },
+  body: { flex: 1, alignItems: 'center', paddingTop: 96, paddingHorizontal: 24 },
+  icon: {
+    width: 100,
+    height: 100,
+    borderRadius: 50,
+    backgroundColor: 'rgba(229,72,77,0.1)',
+    borderWidth: 1,
+    borderColor: colors.dangerBorder,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  title: { fontFamily: fonts.extrabold, fontSize: 26, letterSpacing: -0.4, color: colors.text, textAlign: 'center', paddingTop: 22 },
+  lead: { fontFamily: fonts.regular, fontSize: 15, lineHeight: 22, color: colors.textMuted, textAlign: 'center', paddingTop: 10 },
+  restore: { alignSelf: 'stretch', marginTop: 34, padding: 16 },
+  restoreHead: { flexDirection: 'row', alignItems: 'center', gap: 10 },
+  restoreTitle: { fontFamily: fonts.extrabold, fontSize: 17, color: colors.gold },
+  restoreBody: { fontFamily: fonts.regular, fontSize: 13, color: colors.textWarm, paddingLeft: 28, paddingTop: 6 },
+});

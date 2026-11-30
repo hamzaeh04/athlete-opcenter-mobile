@@ -1,20 +1,41 @@
+import { View } from 'react-native';
 import { StatusBar } from 'expo-status-bar';
-import { StyleSheet, Text, View } from 'react-native';
+import { useFonts } from 'expo-font';
+import { SafeAreaProvider } from 'react-native-safe-area-context';
+
+import RootNavigator from './src/navigation/RootNavigator';
+import { OnboardingProvider } from './src/state/onboarding';
+import { WorkoutProvider } from './src/state/workout';
+import { CalendarProvider } from './src/state/calendar';
+import { SkillsProvider } from './src/state/skills';
+import { ProgressProvider } from './src/state/progress';
+import { NutritionProvider } from './src/state/nutrition';
+import { AccountProvider } from './src/state/account';
+import { colors, fontAssets } from './src/theme';
 
 export default function App() {
+  const [fontsLoaded] = useFonts(fontAssets);
+
+  if (!fontsLoaded) return <View style={{ flex: 1, backgroundColor: colors.bg }} />;
+
   return (
-    <View style={styles.container}>
-      <Text>Open up App.tsx to start working on your app!</Text>
-      <StatusBar style="auto" />
-    </View>
+    <SafeAreaProvider>
+      <StatusBar style="light" />
+      <OnboardingProvider>
+        <WorkoutProvider>
+          <CalendarProvider>
+            <SkillsProvider>
+              <ProgressProvider>
+                <NutritionProvider>
+                  <AccountProvider>
+                    <RootNavigator />
+                  </AccountProvider>
+                </NutritionProvider>
+              </ProgressProvider>
+            </SkillsProvider>
+          </CalendarProvider>
+        </WorkoutProvider>
+      </OnboardingProvider>
+    </SafeAreaProvider>
   );
 }
-
-const styles = StyleSheet.create({
-  container: {
-    flex: 1,
-    backgroundColor: '#fff',
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-});

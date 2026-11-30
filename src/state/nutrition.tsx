@@ -1,0 +1,74 @@
+import { createContext, ReactNode, useContext, useMemo, useState } from 'react';
+
+export type Slot = 'breakfast' | 'lunch' | 'pre' | 'post' | 'dinner' | 'snack';
+
+export const SLOTS: { id: Slot; label: string }[] = [
+  { id: 'breakfast', label: 'Breakfast' },
+  { id: 'lunch', label: 'Lunch' },
+  { id: 'pre', label: 'Pre-workout' },
+  { id: 'post', label: 'Post-workout' },
+  { id: 'dinner', label: 'Dinner' },
+  { id: 'snack', label: 'Snack' },
+];
+
+export type Macros = { kcal: number; p: number; c: number; f: number };
+export type LogItem = Macros & { id: string; slot: Slot; name: string; source: 'guide' | 'preset' | 'custom' };
+
+// Daily targets for a strength day (sample until the nutrition engine is connected).
+export const TARGETS: Macros = { kcal: 2600, p: 150, c: 320, f: 80 };
+
+export type GuideMeal = Macros & {
+  slot: Slot;
+  time: string;
+  name: string;
+  /** Radial placeholder colours for the meal photo tile. */
+  tint: [string, string];
+};
+
+export const GUIDE: GuideMeal[] = [
+  { slot: 'breakfast', time: '7:00 AM', name: 'Greek Yogurt Parfait', kcal: 400, p: 20, c: 70, f: 15, tint: ['#c9922e', '#3a2a10'] },
+  { slot: 'lunch', time: '12:00 PM', name: 'Turkey Avocado Wrap', kcal: 910, p: 45, c: 95, f: 30, tint: ['#8aa23a', '#24300f'] },
+  { slot: 'pre', time: '2:00 PM', name: 'Banana Oat Power Bowl', kcal: 450, p: 25, c: 60, f: 10, tint: ['#c9922e', '#3a2a10'] },
+  { slot: 'post', time: '6:30 PM', name: 'Chicken Teriyaki Rice Bowl', kcal: 520, p: 40, c: 65, f: 12, tint: ['#b5562e', '#3a1a10'] },
+  { slot: 'dinner', time: '7:30 PM', name: 'Salmon & Sweet Potato', kcal: 780, p: 45, c: 90, f: 25, tint: ['#d2703a', '#2e1a12'] },
+];
+
+export const PRESETS: (Macros & { name: string })[] = [
+  { name: 'Banana + Honey Toast', kcal: 210, p: 8, c: 30, f: 6 },
+  { name: 'Protein Shake', kcal: 150, p: 20, c: 5, f: 4 },
+  { name: 'Chocolate Milk', kcal: 190, p: 8, c: 26, f: 5 },
+  { name: 'Trail Mix', kcal: 280, p: 8, c: 24, f: 18 },
+  { name: 'Turkey Sandwich', kcal: 420, p: 30, c: 45, f: 12 },
+  { name: 'Rice Cakes + PB', kcal: 230, p: 7, c: 24, f: 12 },
+];
+
+const SEED: LogItem[] = [
+  { id: 'l1', slot: 'breakfast', name: 'Greek Yogurt Parfait', kcal: 400, p: 20, c: 70, f: 15, source: 'guide' },
+  { id: 'l2', slot: 'breakfast', name: 'Apple + Peanut Butter', kcal: 120, p: 5, c: 20, f: 3, source: 'custom' },
+  { id: 'l3', slot: 'lunch', name: 'Turkey Avocado Wrap', kcal: 910, p: 55, c: 80, f: 22, source: 'guide' },
+];
+
+type Ctx = {
+  log: LogItem[];
+  add: (item: Omit<LogItem, 'id'>) => void;
+  totals: Macros;
+};
+
+const NutritionContext = createContext<Ctx | null>(null);
+
+export function NutritionProvider({ children }: { children: ReactNode }) {
+  const [log, setLog] = useState(SEED);
+  const value = useMemo<Ctx>(() => {
+    const totals = log.reduce((t, i) => ({ kcal: t.kcal + i.kcal, p: t.p + i.p, c: t.c + i.c, f: t.f + i.f }), { kcal: 0, p: 0, c: 0, f: 0 });
+    return { log, totals, add: (item) => setLog((l) => [...l, { ...item, id: `log-${Date.now()}-${l.length}` }]) };
+  }, [log]);
+  return <NutritionContext.Provider value={value}>{children}</NutritionContext.Provider>;
+}
+
+export function useNutrition() {
+  const ctx = useContext(NutritionContext);
+  if (!ctx) throw new Error('useNutrition must be used inside NutritionProvider');
+  return ctx;
+}
+
+export const macroLine = (m: Macros) => `P ${m.p} · C ${m.c} · F ${m.f}`;

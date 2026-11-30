@@ -1,0 +1,10 @@
+<svg preserveAspectRatio="none" width="170" height="170" viewBox="0 0 170 170" fill="none" xmlns="http://www.w3.org/2000/svg">
+<g id="Icon">
+<path id="Vector" opacity="0.35" d="M141.667 85C141.667 116.296 116.296 141.667 85 141.667C53.7037 141.667 28.333 116.296 28.333 85C28.333 53.7037 53.7037 28.333 85 28.333C116.296 28.333 141.667 53.7037 141.667 85Z" stroke-width="2.833" stroke="#D4A017"/>
+<path id="Vector_2" opacity="0.22" d="M123.25 85C123.25 106.125 106.125 123.25 85 123.25C63.8751 123.25 46.75 106.125 46.75 85C46.75 63.8751 63.8751 46.75 85 46.75C106.125 46.75 123.25 63.8751 123.25 85Z" stroke-width="2.125" stroke="#D4A017"/>
+<g id="Vector_3" opacity="0.55">
+<path d="M85 17V42.5ZM85 127.5V153ZM17 85H42.5ZM127.5 85H153Z" fill="black"/>
+<path d="M85 17V42.5M85 127.5V153M17 85H42.5M127.5 85H153" stroke-width="3.542" stroke-linecap="round" stroke="#D4A017"/>
+</g>
+</g>
+</svg>

@@ -1,0 +1,178 @@
+import { Linking, Pressable, StyleSheet, Text, View } from 'react-native';
+import { LinearGradient } from 'expo-linear-gradient';
+import Constants from 'expo-constants';
+import type { NativeStackScreenProps } from '@react-navigation/native-stack';
+
+import type { RootStackParamList } from '../../navigation/types';
+import { colors, fonts, goldDiagonal } from '../../theme';
+import { AppScreen, Card, GlowCard } from '../../components/app';
+import { Badge } from '../../components/onboarding';
+import { SPORTS, useOnboarding } from '../../state/onboarding';
+import { useAccount } from '../../state/account';
+import type { IconComponent } from '../../assets/icons';
+import { SetBell, SetChevron, SetCrown, SetDoc, SetLogout, SetRuler, SetShield, SetTrash, SetUser } from '../../assets/icons';
+
+type Props = NativeStackScreenProps<RootStackParamList, 'Settings'>;
+
+// TODO: replace with the client's final URLs (also used on the Terms screen).
+const TERMS_URL = 'https://athleteopcenter.com/terms';
+const PRIVACY_URL = 'https://athleteopcenter.com/privacy';
+
+const SHORT_POSITION: Record<string, string> = { Midfielder: 'Mid', Defender: 'Def', Forward: 'Fwd' };
+
+export default function SettingsScreen({ navigation }: Props) {
+  const { state: profile, update } = useOnboarding();
+  const { state: account } = useAccount();
+  const name = profile.name.trim() || 'Athlete';
+  const initials = name
+    .split(/\s+/)
+    .map((p) => p[0])
+    .join('')
+    .slice(0, 2)
+    .toUpperCase();
+  const notifOn = [account.notifications.workout, account.notifications.gameDay, account.notifications.calendar, account.notifications.threeRM].filter(Boolean)
+    .length;
+  const statusLabel =
+    account.status === 'active'
+      ? `${account.plan === 'annual' ? 'Annual' : 'Monthly'} · Active`
+      : account.status === 'cancelled'
+        ? 'Cancelled'
+        : account.status === 'grace'
+          ? 'Billing issue'
+          : 'Not subscribed';
+
+  return (
+    <AppScreen title="Settings" onBack={navigation.goBack} bodyStyle={{ paddingTop: 16 }}>
+      <Pressable onPress={() => navigation.navigate('EditProfile')}>
+        <GlowCard style={s.profile}>
+          <LinearGradient {...goldDiagonal} style={s.avatar}>
+            <Text style={s.avatarText}>{initials}</Text>
+          </LinearGradient>
+          <View style={{ flex: 1 }}>
+            <Text style={s.name}>{name}</Text>
+            <Text style={s.email}>{account.email}</Text>
+            <View style={s.badges}>
+              {profile.sports.map((id) => (
+                <Badge
+                  key={id}
+                  tone="gold"
+                  label={`${SPORTS[id].name} · ${SHORT_POSITION[profile.positions[id] ?? ''] ?? profile.positions[id] ?? '—'}`}
+                />
+              ))}
+            </View>
+          </View>
+        </GlowCard>
+      </Pressable>
+
+      <Section title="Profile">
+        <Row icon={SetUser} label="Edit profile" onPress={() => navigation.navigate('EditProfile')} />
+      </Section>
+
+      <Section title="Preferences">
+        <Row icon={SetBell} label="Notifications" value={`${notifOn} on`} onPress={() => navigation.navigate('Notifications')} />
+        <Row
+          icon={SetRuler}
+          label="Units"
+          value={profile.units === 'imperial' ? 'ft / lb' : 'cm / kg'}
+          onPress={() => update({ units: profile.units === 'imperial' ? 'metric' : 'imperial' })}
+          divided
+        />
+      </Section>
+
+      <Section title="Subscription">
+        <Row
+          icon={SetCrown}
+          label="Manage subscription"
+          wrap
+          badge={<StatusBadge label={statusLabel} ok={account.status === 'active'} />}
+          onPress={() => navigation.navigate('Subscription')}
+        />
+      </Section>
+
+      <Section title="Legal">
+        <Row icon={SetDoc} label="Terms of Service" onPress={() => Linking.openURL(TERMS_URL)} />
+        <Row icon={SetShield} label="Privacy Policy" onPress={() => Linking.openURL(PRIVACY_URL)} divided />
+      </Section>
+
+      <Section title="Account">
+        <Row icon={SetLogout} label="Log out" chevron={false} onPress={() => navigation.reset({ index: 0, routes: [{ name: 'Login' }] })} />
+        <Row icon={SetTrash} label="Delete account" danger onPress={() => navigation.navigate('DeleteAccount')} divided />
+      </Section>
+
+      <Text style={s.version}>AthleteOpCenter · Version {Constants.expoConfig?.version ?? '1.0.0'}</Text>
+    </AppScreen>
+  );
+}
+
+function Section({ title, children }: { title: string; children: React.ReactNode }) {
+  return (
+    <>
+      <Text style={s.section}>{title}</Text>
+      <Card style={{ paddingHorizontal: 14 }}>{children}</Card>
+    </>
+  );
+}
+
+function StatusBadge({ label, ok }: { label: string; ok: boolean }) {
+  return (
+    <View style={[s.status, !ok && { backgroundColor: colors.chip }]}>
+      <Text style={[s.statusText, !ok && { color: colors.textMuted }]}>{label}</Text>
+    </View>
+  );
+}
+
+function Row({
+  icon: Icon,
+  label,
+  value,
+  badge,
+  onPress,
+  divided,
+  danger,
+  wrap,
+  chevron = true,
+}: {
+  icon: IconComponent;
+  label: string;
+  value?: string;
+  badge?: React.ReactNode;
+  onPress: () => void;
+  divided?: boolean;
+  danger?: boolean;
+  wrap?: boolean;
+  chevron?: boolean;
+}) {
+  return (
+    <Pressable onPress={onPress} style={[s.row, divided && s.divided]}>
+      <View style={s.rowIcon}>
+        <Icon width={17} height={17} />
+      </View>
+      <Text style={[s.rowLabel, danger && { color: colors.dangerText }, wrap && { flexShrink: 1 }]} numberOfLines={wrap ? 2 : 1}>
+        {label}
+      </Text>
+      <View style={{ flex: 1 }} />
+      {value ? <Text style={s.rowValue}>{value}</Text> : null}
+      {badge}
+      {chevron ? <SetChevron width={17} height={17} /> : null}
+    </Pressable>
+  );
+}
+
+const s = StyleSheet.create({
+  profile: { flexDirection: 'row', alignItems: 'center', gap: 14, padding: 16 },
+  avatar: { width: 60, height: 60, borderRadius: 30, alignItems: 'center', justifyContent: 'center' },
+  avatarText: { fontFamily: fonts.black, fontSize: 22, color: colors.bg },
+  name: { fontFamily: fonts.extrabold, fontSize: 19, color: colors.gold },
+  email: { fontFamily: fonts.regular, fontSize: 13, color: colors.textWarm, paddingTop: 2 },
+  badges: { flexDirection: 'row', flexWrap: 'wrap', gap: 6, paddingTop: 6 },
+  section: { fontFamily: fonts.semibold, fontSize: 12, letterSpacing: 0.8, textTransform: 'uppercase', color: colors.textMuted, paddingTop: 12, paddingBottom: 6 },
+  row: { minHeight: 48, flexDirection: 'row', alignItems: 'center', gap: 14 },
+  divided: { borderTopWidth: 1, borderTopColor: colors.divider },
+  rowIcon: { width: 34, height: 34, borderRadius: 10, backgroundColor: colors.chip, alignItems: 'center', justifyContent: 'center' },
+  rowLabel: { fontFamily: fonts.semibold, fontSize: 16, color: colors.text },
+  rowValue: { fontFamily: fonts.regular, fontSize: 14, color: colors.textCaption },
+  status: { height: 24, paddingHorizontal: 10, borderRadius: 12, backgroundColor: 'rgba(52,168,83,0.14)', justifyContent: 'center' },
+  statusText: { fontFamily: fonts.bold, fontSize: 11, letterSpacing: 0.3, color: colors.success },
+  version: { fontFamily: fonts.regular, fontSize: 12, color: colors.textFaint, textAlign: 'center', paddingTop: 10 },
+});
+

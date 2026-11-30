@@ -1,0 +1,136 @@
+import { useState } from 'react';
+import { KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import type { NativeStackScreenProps } from '@react-navigation/native-stack';
+
+import type { RootStackParamList } from '../../navigation/types';
+import { colors, fonts, radii } from '../../theme';
+import { OutlineButton, PrimaryButton } from '../../components/ui';
+import { IconSquare } from '../../components/app';
+import { Chip } from '../../components/onboarding';
+import { FieldLabel, InputField, PickerField } from '../../components/fields';
+import { METRICS, MetricId, useProgress } from '../../state/progress';
+import { Calendar, CloseSm, Gauge, InfoMd } from '../../assets/icons';
+
+type Props = NativeStackScreenProps<RootStackParamList, 'LogMetric'>;
+
+export default function LogMetricSheet({ navigation, route }: Props) {
+  const insets = useSafeAreaInsets();
+  const { log } = useProgress();
+  const [metric, setMetric] = useState<MetricId>((route.params?.metric as MetricId) ?? 'bat');
+  const [value, setValue] = useState('');
+  const [date, setDate] = useState(new Date());
+  const [method, setMethod] = useState('');
+  const def = METRICS.find((m) => m.id === metric)!;
+
+  const save = () => {
+    const n = Number(value);
+    if (n > 0) log({ metric, value: n, date, method: method.trim() || undefined });
+    navigation.goBack();
+  };
+
+  const isToday = date.toDateString() === new Date().toDateString();
+
+  return (
+    <View style={s.root}>
+      <Pressable style={s.backdrop} onPress={navigation.goBack} accessibilityLabel="Dismiss" />
+      <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} style={[s.sheet, { marginTop: insets.top + 40 }]}>
+        <View style={s.grabber} />
+        <ScrollView contentContainerStyle={{ paddingBottom: Math.max(insets.bottom, 20) }} keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false}>
+          <View style={s.head}>
+            <Text style={s.title}>Log metric</Text>
+            <IconSquare icon={CloseSm} tone="surface" size={40} onPress={navigation.goBack} label="Close" />
+          </View>
+
+          <View style={{ paddingTop: 14 }}>
+            <FieldLabel>Metric</FieldLabel>
+          </View>
+          <View style={s.chips}>
+            {METRICS.map((m) => (
+              <Chip key={m.id} label={m.name} selected={m.id === metric} onPress={() => setMetric(m.id)} />
+            ))}
+          </View>
+
+          <View style={{ paddingTop: 16 }}>
+            <FieldLabel>Value</FieldLabel>
+            <View style={s.ring}>
+              <View style={s.valueField}>
+                <Gauge width={18} height={18} />
+                <TextInput
+                  value={value}
+                  onChangeText={(v) => setValue(v.replace(/[^\d.]/g, ''))}
+                  placeholder="Enter value"
+                  placeholderTextColor={colors.textDim}
+                  keyboardType="decimal-pad"
+                  selectionColor={colors.gold}
+                  style={s.valueInput}
+                  autoFocus
+                />
+                <Text style={s.unit}>{def.unit}</Text>
+              </View>
+            </View>
+          </View>
+
+          <PickerField
+            label="Date"
+            icon={Calendar}
+            mode="date"
+            height={52}
+            value={date}
+            onChange={setDate}
+            format={(d) => `${isToday ? 'Today, ' : ''}${d.toLocaleDateString('en-US', { month: 'short', day: 'numeric' })}`}
+            style={{ paddingTop: 14 }}
+          />
+          <InputField
+            label="How was it measured? (optional)"
+            icon={InfoMd}
+            height={52}
+            value={method}
+            onChangeText={setMethod}
+            placeholder="e.g. radar, sensor, coach timing"
+            style={{ paddingTop: 14 }}
+          />
+
+          <View style={{ paddingTop: 18, gap: 10 }}>
+            <PrimaryButton label="Save" onPress={save} />
+            <OutlineButton label="Cancel" onPress={navigation.goBack} />
+          </View>
+        </ScrollView>
+      </KeyboardAvoidingView>
+    </View>
+  );
+}
+
+const s = StyleSheet.create({
+  root: { flex: 1, justifyContent: 'flex-end' },
+  backdrop: { position: 'absolute', inset: 0, backgroundColor: 'rgba(0,0,0,0.62)' },
+  sheet: {
+    flexShrink: 1,
+    backgroundColor: colors.sheet,
+    borderTopWidth: 1,
+    borderTopColor: colors.border,
+    borderTopLeftRadius: 28,
+    borderTopRightRadius: 28,
+    paddingTop: 10,
+    paddingHorizontal: 24,
+  },
+  grabber: { alignSelf: 'center', width: 40, height: 5, borderRadius: 3, backgroundColor: colors.borderStrong },
+  head: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingTop: 16 },
+  title: { fontFamily: fonts.extrabold, fontSize: 26, color: colors.text },
+  chips: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, paddingTop: 2 },
+  // focus ring: 0 0 0 4px rgba(212,160,23,0.12)
+  ring: { margin: -4, borderWidth: 4, borderColor: 'rgba(212,160,23,0.12)', borderRadius: 18 },
+  valueField: {
+    height: 52,
+    borderRadius: radii.input,
+    backgroundColor: colors.input,
+    borderWidth: 1,
+    borderColor: colors.gold,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+    paddingHorizontal: 16,
+  },
+  valueInput: { flex: 1, height: '100%', fontFamily: fonts.regular, fontSize: 16, color: colors.text, padding: 0 },
+  unit: { fontFamily: fonts.bold, fontSize: 15, color: colors.gold },
+});
