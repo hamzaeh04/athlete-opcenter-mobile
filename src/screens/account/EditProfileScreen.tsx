@@ -4,35 +4,46 @@ import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 
 import type { RootStackParamList } from '../../navigation/types';
 import { colors, fonts } from '../../theme';
-import { PrimaryButton, TextField } from '../../components/ui';
+import { FormError, OutlineButton, PrimaryButton, TextField } from '../../components/ui';
 import { AppScreen } from '../../components/app';
-import { Chip, SectionLabel } from '../../components/onboarding';
-import { COMING_SOON, Goal, GOAL_LABEL, SPORT_ORDER, SPORTS, SportId, useOnboarding } from '../../state/onboarding';
-import { RefreshOrange, Scale, User } from '../../assets/icons';
+import { Chip, IconTile, SectionLabel } from '../../components/onboarding';
+import { Goal, GOAL_LABEL, SPORTS, SportId, useOnboarding } from '../../state/onboarding';
+import { Scale, User } from '../../assets/icons';
+import { useSession } from '../../state/session';
+import { useSubmit } from '../../state/useSubmit';
+import { parseWeight, WEIGHT_RANGE_LB } from '../../state/units';
 
 type Props = NativeStackScreenProps<RootStackParamList, 'EditProfile'>;
 
 export default function EditProfileScreen({ navigation }: Props) {
-  const { state, update } = useOnboarding();
+  const { state } = useOnboarding();
+  const session = useSession();
+  const { busy, error, setError, submit } = useSubmit();
   const [draft, setDraft] = useState({
     name: state.name,
-    sports: state.sports,
-    positions: state.positions,
     weight: state.weight,
     goal: state.goal,
   });
 
-  const toggleSport = (id: SportId) =>
-    setDraft((d) => {
-      const on = d.sports.includes(id);
-      const positions = { ...d.positions };
-      if (on) delete positions[id];
-      return { ...d, sports: on ? d.sports.filter((s) => s !== id) : [...d.sports, id], positions };
-    });
+  // One sport at a time; it's changed on its own screen (sport, then position), not saved from here.
+  const sport = (session.me?.profile?.activeSport ?? state.sports[0]) as SportId | undefined;
+  const SportIcon = sport ? SPORTS[sport].icon : null;
 
   const save = () => {
-    update(draft);
-    navigation.goBack();
+    const weightLb = parseWeight(draft.weight, state.units);
+    if (weightLb == null || weightLb < WEIGHT_RANGE_LB.min || weightLb > WEIGHT_RANGE_LB.max) {
+      setError(state.units === 'imperial' ? 'Enter your weight in lb (70–300).' : 'Enter your weight in kg (32–136).');
+      return;
+    }
+    // A goal change flags the program for a rebuild (the API decides).
+    submit(async () => {
+      await session.updateProfile({
+        name: draft.name.trim(),
+        weightLb,
+        goal: draft.goal,
+      });
+      navigation.goBack();
+    });
   };
 
   return (
@@ -40,34 +51,31 @@ export default function EditProfileScreen({ navigation }: Props) {
       title="Edit profile"
       onBack={navigation.goBack}
       bodyStyle={{ paddingHorizontal: 24, paddingTop: 14 }}
-      footer={<PrimaryButton label="Save changes" disabled={draft.sports.length === 0 || !draft.name.trim()} onPress={save} />}
+      footer={
+        <>
+          <FormError message={error} />
+          <PrimaryButton label={busy ? 'Saving…' : 'Save changes'} loading={busy} disabled={!draft.name.trim() || busy} onPress={save} />
+        </>
+      }
     >
       <TextField label="Name" icon={User} value={draft.name} onChangeText={(name) => setDraft((d) => ({ ...d, name }))} gap={10} />
 
-      <SectionLabel style={s.label}>Sports</SectionLabel>
-      <View style={s.wrap}>
-        {SPORT_ORDER.map((id) => (
-          <Chip key={id} size="sm" label={SPORTS[id].name} selected={draft.sports.includes(id)} onPress={() => toggleSport(id)} />
-        ))}
-        <Chip size="sm" label={`Coming soon ×${COMING_SOON.length}`} dashed dim={0.55} />
-      </View>
-
-      {draft.sports.map((id) => (
-        <View key={id}>
-          <SectionLabel style={s.label}>{`${SPORTS[id].name} position`}</SectionLabel>
-          <View style={s.wrap}>
-            {SPORTS[id].positions.map((p) => (
-              <Chip
-                key={p}
-                size="sm"
-                label={p}
-                selected={draft.positions[id] === p}
-                onPress={() => setDraft((d) => ({ ...d, positions: { ...d.positions, [id]: p } }))}
-              />
-            ))}
+      <SectionLabel style={s.label}>Sport</SectionLabel>
+      <View style={s.sportCard}>
+        <View style={s.sportRow}>
+          {SportIcon ? (
+            <IconTile size={44} radius={12}>
+              <SportIcon width={26} height={26} />
+            </IconTile>
+          ) : null}
+          <View style={{ flex: 1 }}>
+            <Text style={s.sportName}>{sport ? SPORTS[sport].name : 'No sport yet'}</Text>
+            <Text style={s.sportPosition}>{sport && state.positions[sport] ? state.positions[sport] : 'Pick your position'}</Text>
           </View>
         </View>
-      ))}
+        <OutlineButton label="Change sport" tone="gold" height={46} onPress={() => navigation.navigate('ChangeSport')} />
+        <Text style={s.sportNote}>Changing sport rebuilds your program. Your weight, goal, logs and PRs are kept.</Text>
+      </View>
 
       <View style={{ paddingTop: 10 }}>
         <TextField
@@ -87,13 +95,6 @@ export default function EditProfileScreen({ navigation }: Props) {
         ))}
       </View>
 
-      <View style={s.warn}>
-        <RefreshOrange width={18} height={18} />
-        <View style={{ flex: 1 }}>
-          <Text style={s.warnTitle}>Changing sport or position rebuilds your program.</Text>
-          <Text style={s.warnBody}>Your logs and PRs are kept.</Text>
-        </View>
-      </View>
     </AppScreen>
   );
 }
@@ -101,16 +102,17 @@ export default function EditProfileScreen({ navigation }: Props) {
 const s = StyleSheet.create({
   label: { paddingTop: 10, paddingBottom: 8 },
   wrap: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, paddingBottom: 10 },
-  warn: {
-    marginTop: 4,
-    flexDirection: 'row',
+  sportCard: {
     gap: 12,
     padding: 14,
+    marginBottom: 6,
     borderRadius: 14,
-    backgroundColor: 'rgba(240,140,46,0.1)',
     borderWidth: 1,
-    borderColor: 'rgba(240,140,46,0.35)',
+    borderColor: colors.goldBorder,
+    backgroundColor: colors.surface,
   },
-  warnTitle: { fontFamily: fonts.extrabold, fontSize: 14, color: colors.text },
-  warnBody: { fontFamily: fonts.regular, fontSize: 13, color: colors.textWarm, paddingTop: 3 },
+  sportRow: { flexDirection: 'row', alignItems: 'center', gap: 12 },
+  sportName: { fontFamily: fonts.extrabold, fontSize: 17, color: colors.text },
+  sportPosition: { fontFamily: fonts.regular, fontSize: 13, color: colors.textMuted, paddingTop: 2 },
+  sportNote: { fontFamily: fonts.regular, fontSize: 12, lineHeight: 17, color: colors.textHint },
 });

@@ -18,13 +18,19 @@ export type WorkoutSummaryParams = {
   unlocked?: string;
   /** Overrides the "Workout complete" heading (e.g. after a 3RM test). */
   title?: string;
+  /** The finished workout's name (it may not be today's, e.g. yesterday's resumed). */
+  planTitle?: string;
+  /** Lifts below the athlete's best this time: they come back in the next workout. */
+  redo?: { lift: string; value: number | null; best: number | null }[];
 };
 
 export type RootStackParamList = {
   Login: undefined;
   SignUp: undefined;
   ForgotPassword: undefined;
-  ResetPassword: { expired?: boolean } | undefined;
+  ResetPassword: { expired?: boolean; token?: string } | undefined;
+  /** The 6-digit code emailed after sign-up (and once for older unverified accounts). */
+  VerifyEmail: undefined;
 
   Terms: undefined;
   SportSelect: undefined;
@@ -32,12 +38,15 @@ export type RootStackParamList = {
   AthleteProfile: undefined;
   TrainingGoal: undefined;
   Season: undefined;
-  ProgramBuild: undefined;
+  /** The personalised steps the API returned for this athlete. */
+  ProgramBuild: { steps?: string[] } | undefined;
 
   Main: NavigatorScreenParams<MainTabParamList> | undefined;
-  Workout: undefined;
-  SwapExercise: { exerciseId: string };
-  FormVideo: { exerciseId: string; name?: string };
+  /** A day's workout (today by default); `bonus` starts the weekend mobility session. */
+  Workout: { date?: string; bonus?: boolean } | undefined;
+  SwapExercise: { date: string; itemKey: string; exerciseId: string };
+  /** `cues` from the plan are shown when the video can't be loaded (offline). */
+  FormVideo: { exerciseId: string; name?: string; cues?: string[] };
   ThreeRMTest: undefined;
   GameDay: { dayAfterGame?: boolean } | undefined;
   WorkoutComplete: WorkoutSummaryParams;
@@ -51,6 +60,7 @@ export type RootStackParamList = {
 
   Settings: undefined;
   EditProfile: undefined;
+  ChangeSport: undefined;
   Notifications: undefined;
   Subscription: undefined;
   Paywall: { plan?: 'annual' | 'monthly' } | undefined;

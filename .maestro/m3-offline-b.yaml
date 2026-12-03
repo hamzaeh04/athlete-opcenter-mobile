@@ -1,0 +1,14 @@
+# Milestone 3 · Calendar offline, part B (OFF4): the API is back; pull to refresh sends the change.
+appId: host.exp.Exponent
+---
+- tapOn:
+    point: '50%,94%'
+- swipe:
+    start: '50%,30%'
+    end: '50%,70%'
+    duration: 600
+- extendedWaitUntil:
+    notVisible: '.*change.* waiting for a connection.*'
+    timeout: 20000
+- assertVisible: '.*Offline practice.*'
+- takeScreenshot: off4-synced

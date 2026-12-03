@@ -1,0 +1,36 @@
+# Milestone 3 · Calendar offline, part A (docs/qa-m3.md OFF1–OFF3). Run with the
+# API stopped (the phone sees no server, as in airplane mode); logged in already.
+appId: host.exp.Exponent
+---
+- runFlow: open-app.yaml
+- tapOn:
+    point: '50%,94%'
+- extendedWaitUntil:
+    visible: '.*\$5 entry tournament.*'
+    timeout: 20000
+# OFF1: add while offline.
+- tapOn: 'Add event'
+- extendedWaitUntil:
+    visible: 'New event'
+    timeout: 10000
+- tapOn: 'Practice'
+- tapOn: 'e.g. Game vs Eagles'
+- inputText: 'Offline practice'
+- tapOn: 'Event type'
+- scrollUntilVisible:
+    element: 'Save event'
+- tapOn: 'Save event'
+- extendedWaitUntil:
+    visible: '.*Offline practice.*'
+    timeout: 10000
+- assertVisible: '1 change waiting for a connection.*'
+- takeScreenshot: off1-waiting
+# OFF3: still there after closing the app, still waiting.
+- runFlow: open-app.yaml
+- tapOn:
+    point: '50%,94%'
+- extendedWaitUntil:
+    visible: '.*Offline practice.*'
+    timeout: 20000
+- assertVisible: '1 change waiting for a connection.*'
+- takeScreenshot: off3-after-restart

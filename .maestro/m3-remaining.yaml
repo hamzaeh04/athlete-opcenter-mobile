@@ -1,0 +1,76 @@
+# Milestone 3 · the remaining Home / Progress / Calendar cases (docs/qa-m3.md HOME2,
+# PR4, PR5, PR11, PR13, MET7, CAL12) on the seeded Baseball account (logged in already):
+# a tested 3RM of 115 on Trap Bar Deadlift, 4 workouts (one in Home Gym), a practice
+# today and a game on Sat Dec 12, an Exit velocity entry of 68.
+appId: host.exp.Exponent
+---
+- runFlow: open-app.yaml
+# HOME2.
+- extendedWaitUntil:
+    visible: '.*Team practice · 4:00.PM.*'
+    timeout: 20000
+- assertVisible: '.*Game vs Tigers.*Sat 6:00.PM.*'
+- takeScreenshot: home2-calendar-card
+# PR4: the tested 3RM.
+- tapOn:
+    point: '90%,94%'
+- extendedWaitUntil:
+    visible: '.*Trap Bar Deadlift.*3RM.*'
+    timeout: 20000
+- assertVisible: '.*3RM tested Dec 4.*'
+- takeScreenshot: pr4-3rm
+# PR5: the Home Gym record is kept apart.
+- scrollUntilVisible:
+    element: 'Other bests'
+- scrollUntilVisible:
+    element: '.*DB Floor Press.*Home Gym.*'
+- takeScreenshot: pr5-home
+# PR13: pull to refresh.
+- scrollUntilVisible:
+    element: 'PR Board'
+    direction: UP
+- swipe:
+    start: '50%,30%'
+    end: '50%,75%'
+    duration: 600
+- extendedWaitUntil:
+    visible: '.*Trap Bar Deadlift.*3RM.*'
+    timeout: 10000
+# Stats (consistency from the first workout).
+- tapOn: 'Stats'
+- tapOn: 'Week'
+- assertVisible: '.*3 of 5 training days completed.*'
+- assertVisible: '60%'
+- takeScreenshot: stats-week-fixed
+# PR11: more than 3 sessions → See all / Show less.
+- tapOn: 'History'
+- scrollUntilVisible:
+    element: 'See all'
+- tapOn: 'See all'
+- scrollUntilVisible:
+    element: '.*Fri, Nov 27.*'
+- assertVisible: 'Show less'
+- takeScreenshot: pr11-all
+- tapOn: 'Show less'
+- assertNotVisible: '.*Fri, Nov 27.*'
+# MET7: the metric is still there after a restart (and came from the server).
+- scrollUntilVisible:
+    element: 'Sport Metrics'
+    direction: UP
+- tapOn: 'Sport Metrics'
+- extendedWaitUntil:
+    visible: '.*Exit velocity.*68 mph.*'
+    timeout: 10000
+# CAL12: pull to refresh doesn't duplicate.
+- tapOn:
+    point: '50%,94%'
+- extendedWaitUntil:
+    visible: '.*Team practice.*'
+    timeout: 10000
+- swipe:
+    start: '50%,30%'
+    end: '50%,75%'
+    duration: 600
+- waitForAnimationToEnd:
+    timeout: 5000
+- takeScreenshot: cal12-after-pull

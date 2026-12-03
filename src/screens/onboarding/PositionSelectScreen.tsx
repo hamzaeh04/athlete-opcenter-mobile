@@ -1,25 +1,42 @@
 import { StyleSheet, Text, View } from 'react-native';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
+import { useStepBack } from './useStepBack';
 
 import type { RootStackParamList } from '../../navigation/types';
 import { colors, fonts, radii } from '../../theme';
-import { PrimaryButton } from '../../components/ui';
+import { FormError, PrimaryButton } from '../../components/ui';
 import { Badge, Chip, StepScreen, StepTitle } from '../../components/onboarding';
 import { SPORTS, useOnboarding } from '../../state/onboarding';
+import { useSession } from '../../state/session';
+import { useSubmit } from '../../state/useSubmit';
 
 type Props = NativeStackScreenProps<RootStackParamList, 'PositionSelect'>;
 
 export default function PositionSelectScreen({ navigation }: Props) {
+  const back = useStepBack('PositionSelect');
   const { state, update } = useOnboarding();
   const allPicked = state.sports.length > 0 && state.sports.every((id) => state.positions[id]);
+  const session = useSession();
+  const { busy, error, submit } = useSubmit();
+
+  const next = () =>
+    submit(async () => {
+      await session.updateProfile({ positions: state.positions as Record<string, string> });
+      navigation.navigate('AthleteProfile');
+    });
 
   return (
     <StepScreen
       step={4}
-      onBack={navigation.goBack}
-      footer={<PrimaryButton label="Continue" disabled={!allPicked} onPress={() => navigation.navigate('AthleteProfile')} />}
+      onBack={back}
+      footer={
+        <>
+          <FormError message={error} />
+          <PrimaryButton label={busy ? 'Saving…' : 'Continue'} loading={busy} disabled={!allPicked || busy} onPress={next} />
+        </>
+      }
     >
-      <StepTitle title="What position do you play?" subtitle="One position per sport. This tailors your exercises and drills." />
+      <StepTitle title="What position do you play?" subtitle="This tailors your exercises and drills." />
 
       {state.sports.map((id) => {
         const sport = SPORTS[id];

@@ -1,4 +1,9 @@
-import { createContext, ReactNode, useContext, useMemo, useState } from 'react';
+import { createContext, ReactNode, useContext, useEffect, useMemo, useState } from 'react';
+
+import { api } from '../api/endpoints';
+import type { NutritionGuide } from '../api/nutritionTypes';
+import { useSession } from './session';
+import { useTraining } from './training';
 
 export type Slot = 'breakfast' | 'lunch' | 'pre' | 'post' | 'dinner' | 'snack';
 
@@ -21,8 +26,21 @@ export type GuideMeal = Macros & {
   slot: Slot;
   time: string;
   name: string;
-  /** Radial placeholder colours for the meal photo tile. */
+  /** Radial placeholder colours for the meal photo tile (shown until, or without, a photo). */
   tint: [string, string];
+  /** The recipe's photo and page, from Spoonacular. */
+  image?: string | null;
+  sourceUrl?: string | null;
+};
+
+/** Placeholder tile colours by meal. */
+export const TINTS: Record<Slot, [string, string]> = {
+  snack: ['#8aa23a', '#24300f'],
+  breakfast: ['#c9922e', '#3a2a10'],
+  lunch: ['#8aa23a', '#24300f'],
+  pre: ['#c9922e', '#3a2a10'],
+  post: ['#b5562e', '#3a1a10'],
+  dinner: ['#d2703a', '#2e1a12'],
 };
 
 export const GUIDE: GuideMeal[] = [
@@ -49,6 +67,10 @@ const SEED: LogItem[] = [
 ];
 
 type Ctx = {
+  /** Today's meals and targets: from the server, else the built-in ones. */
+  guide: GuideMeal[];
+  targets: Macros;
+  dayType: 'strength' | 'speed' | 'rest';
   log: LogItem[];
   add: (item: Omit<LogItem, 'id'>) => void;
   totals: Macros;
@@ -58,10 +80,39 @@ const NutritionContext = createContext<Ctx | null>(null);
 
 export function NutritionProvider({ children }: { children: ReactNode }) {
   const [log, setLog] = useState(SEED);
+  const { me, status } = useSession();
+  const { today } = useTraining();
+  const [served, setServed] = useState<NutritionGuide | null>(null);
+  const userId = me?.user.id ?? null;
+  const ready = status === 'signedIn' && !!me?.profile && me.profile.onboarding.nextStep === null && !!me.user.emailVerified;
+
+  // Today's guide, once signed in and again each new day. Offline or on an error the built-in meals stay.
+  useEffect(() => {
+    if (!ready) return;
+    let active = true;
+    api
+      .nutritionGuide(today)
+      .then((guide) => active && setServed(guide))
+      .catch(() => undefined);
+    return () => {
+      active = false;
+    };
+  }, [ready, userId, today]);
+
   const value = useMemo<Ctx>(() => {
     const totals = log.reduce((t, i) => ({ kcal: t.kcal + i.kcal, p: t.p + i.p, c: t.c + i.c, f: t.f + i.f }), { kcal: 0, p: 0, c: 0, f: 0 });
-    return { log, totals, add: (item) => setLog((l) => [...l, { ...item, id: `log-${Date.now()}-${l.length}` }]) };
-  }, [log]);
+    const guide: GuideMeal[] = served
+      ? served.meals.map((m) => ({ slot: m.slot, time: m.time, name: m.name, kcal: m.kcal, p: m.p, c: m.c, f: m.f, tint: TINTS[m.slot], image: m.image, sourceUrl: m.sourceUrl }))
+      : GUIDE;
+    return {
+      guide,
+      targets: served?.targets ?? TARGETS,
+      dayType: served?.dayType ?? 'strength',
+      log,
+      totals,
+      add: (item) => setLog((l) => [...l, { ...item, id: `log-${Date.now()}-${l.length}` }]),
+    };
+  }, [log, served]);
   return <NutritionContext.Provider value={value}>{children}</NutritionContext.Provider>;
 }
 

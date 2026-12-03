@@ -1,5 +1,5 @@
-import { useEffect, useState } from 'react';
-import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { useState } from 'react';
+import { Image, Linking, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import Svg, { Defs, RadialGradient, Rect, Stop } from 'react-native-svg';
@@ -12,7 +12,7 @@ import { colors, fonts, goldHorizontal, radii } from '../../theme';
 import { PrimaryButton } from '../../components/ui';
 import { Card, GlowCard } from '../../components/app';
 import { GOAL_LABEL, useOnboarding } from '../../state/onboarding';
-import { GUIDE, GuideMeal, macroLine, Slot, SLOTS, TARGETS, useNutrition } from '../../state/nutrition';
+import { GuideMeal, macroLine, Slot, SLOTS, useNutrition } from '../../state/nutrition';
 import type { IconComponent } from '../../assets/icons';
 import { Bolt17, BoltXs, CheckGreenMd, ChevronDownXs, ClockGold, ForkGold, ForkWhite, PlusDark, PlusGoldXs, SunGold } from '../../assets/icons';
 
@@ -29,9 +29,13 @@ const SLOT_ICON: Partial<Record<Slot, IconComponent>> = { breakfast: SunGold, lu
 
 export default function NutritionScreen({ navigation, route }: Props) {
   const [tab, setTab] = useState<Tab>(route.params?.tab ?? 'guide');
-  useEffect(() => {
-    if (route.params?.tab) setTab(route.params.tab);
-  }, [route.params?.tab]);
+  // A link to a specific tab (e.g. "View PR Board") switches to it, once per new link.
+  const linkedTab = route.params?.tab;
+  const [seenTab, setSeenTab] = useState(linkedTab);
+  if (linkedTab !== seenTab) {
+    setSeenTab(linkedTab);
+    if (linkedTab) setTab(linkedTab);
+  }
 
   return (
     <SafeAreaView style={s.screen} edges={['top', 'left', 'right']}>
@@ -59,18 +63,18 @@ export default function NutritionScreen({ navigation, route }: Props) {
 
 function Guide({ onLogged }: { onLogged: () => void }) {
   const { state: profile } = useOnboarding();
-  const { log, add } = useNutrition();
+  const { log, add, guide, targets, dayType } = useNutrition();
   const [expanded, setExpanded] = useState(false);
   const isLogged = (m: GuideMeal) => log.some((l) => l.slot === m.slot && l.name === m.name);
   // Workout-related meals first; breakfast and lunch tuck under the fold.
-  const primary = GUIDE.filter((m) => m.slot === 'pre' || m.slot === 'post' || m.slot === 'dinner');
-  const rest = GUIDE.filter((m) => !primary.includes(m));
+  const primary = guide.filter((m) => m.slot === 'pre' || m.slot === 'post' || m.slot === 'dinner');
+  const rest = guide.filter((m) => !primary.includes(m));
 
   return (
     <>
       <View style={s.guideHead}>
         <Text style={s.guideTitle}>
-          Today · <Text style={{ color: colors.gold }}>Strength day</Text>
+          Today · <Text style={{ color: colors.gold }}>{dayType === 'rest' ? 'Rest day' : dayType === 'speed' ? 'Speed day' : 'Strength day'}</Text>
         </Text>
         <View style={s.goalBadge}>
           <BoltXs width={12} height={12} />
@@ -79,17 +83,17 @@ function Guide({ onLogged }: { onLogged: () => void }) {
       </View>
 
       <Card style={s.targets}>
-        <Target value={TARGETS.kcal.toLocaleString('en-US')} label="kcal" color={colors.text} />
-        <Target value={`${TARGETS.p} g`} label="Protein" color={colors.gold} />
-        <Target value={`${TARGETS.c} g`} label="Carbs" color={colors.info} />
-        <Target value={`${TARGETS.f} g`} label="Fat" color={colors.warning} />
+        <Target value={targets.kcal.toLocaleString('en-US')} label="kcal" color={colors.text} />
+        <Target value={`${targets.p} g`} label="Protein" color={colors.gold} />
+        <Target value={`${targets.c} g`} label="Carbs" color={colors.info} />
+        <Target value={`${targets.f} g`} label="Fat" color={colors.warning} />
       </Card>
 
       {[...primary, ...(expanded ? rest : [])].map((m) => {
         const logged = isLogged(m);
         return (
           <Card key={m.slot} style={s.meal}>
-            <MealTile tint={m.tint} />
+            <MealTile tint={m.tint} image={m.image} />
             <View style={{ flex: 1 }}>
               <Text style={s.mealSlot}>
                 {SLOTS.find((x) => x.id === m.slot)?.label}
@@ -98,6 +102,11 @@ function Guide({ onLogged }: { onLogged: () => void }) {
               <Text style={s.mealMacros}>
                 {m.kcal} kcal · {macroLine(m)}
               </Text>
+              {m.sourceUrl ? (
+                <Pressable onPress={() => Linking.openURL(m.sourceUrl!).catch(() => undefined)} hitSlop={8} accessibilityRole="link">
+                  <Text style={s.recipeLink}>View recipe</Text>
+                </Pressable>
+              ) : null}
               {logged ? (
                 <View style={s.logged}>
                   <CheckGreenMd width={16} height={16} />
@@ -139,7 +148,7 @@ function Target({ value, label, color }: { value: string; label: string; color: 
   );
 }
 
-function MealTile({ tint }: { tint: [string, string] }) {
+function MealTile({ tint, image }: { tint: [string, string]; image?: string | null }) {
   return (
     <View style={s.tile}>
       <Svg style={StyleSheet.absoluteFill} viewBox="0 0 84 84">
@@ -152,12 +161,13 @@ function MealTile({ tint }: { tint: [string, string] }) {
         <Rect width="84" height="84" fill="url(#m)" />
       </Svg>
       <ForkWhite width={30} height={30} />
+      {image ? <Image source={{ uri: image }} style={StyleSheet.absoluteFill} resizeMode="cover" accessibilityIgnoresInvertColors /> : null}
     </View>
   );
 }
 
 function TodayLog({ onAdd }: { onAdd: () => void }) {
-  const { log, totals } = useNutrition();
+  const { log, totals, targets } = useNutrition();
   const slots = SLOTS.filter((sl) => sl.id !== 'snack' || log.some((l) => l.slot === 'snack'));
   const visible = slots.filter((sl) => log.some((l) => l.slot === sl.id));
   const nextEmpty = slots.find((sl) => !log.some((l) => l.slot === sl.id));
@@ -169,16 +179,16 @@ function TodayLog({ onAdd }: { onAdd: () => void }) {
           <Text style={s.totalsTitle}>Calories</Text>
           <Text style={s.totalsValue}>
             {totals.kcal.toLocaleString('en-US')}
-            <Text style={s.totalsOf}> / {TARGETS.kcal.toLocaleString('en-US')} kcal</Text>
+            <Text style={s.totalsOf}> / {targets.kcal.toLocaleString('en-US')} kcal</Text>
           </Text>
         </View>
         <View style={s.kcalTrack}>
-          <LinearGradient {...goldHorizontal} style={{ height: 10, borderRadius: 5, width: `${Math.min(1, totals.kcal / TARGETS.kcal) * 100}%` }} />
+          <LinearGradient {...goldHorizontal} style={{ height: 10, borderRadius: 5, width: `${Math.min(1, totals.kcal / targets.kcal) * 100}%` }} />
         </View>
         <View style={s.macroRow}>
-          <MacroBar label="Protein" value={totals.p} target={TARGETS.p} color={colors.gold} />
-          <MacroBar label="Carbs" value={totals.c} target={TARGETS.c} color={colors.info} />
-          <MacroBar label="Fat" value={totals.f} target={TARGETS.f} color={colors.warning} />
+          <MacroBar label="Protein" value={totals.p} target={targets.p} color={colors.gold} />
+          <MacroBar label="Carbs" value={totals.c} target={targets.c} color={colors.info} />
+          <MacroBar label="Fat" value={totals.f} target={targets.f} color={colors.warning} />
         </View>
       </GlowCard>
 
@@ -315,6 +325,7 @@ const s = StyleSheet.create({
   targetLabel: { fontFamily: fonts.regular, fontSize: 12, color: colors.textCaption, paddingTop: 2 },
   meal: { flexDirection: 'row', gap: 14, padding: 12, marginBottom: 10 },
   tile: { width: 84, height: 84, borderRadius: 16, overflow: 'hidden', borderWidth: 1, borderColor: 'rgba(255,255,255,0.06)', alignItems: 'center', justifyContent: 'center' },
+  recipeLink: { fontFamily: fonts.bold, fontSize: 12, color: colors.gold, paddingTop: 6 },
   mealSlot: { fontFamily: fonts.extrabold, fontSize: 10, letterSpacing: 1.8, textTransform: 'uppercase', color: colors.gold },
   mealName: { fontFamily: fonts.extrabold, fontSize: 16, color: colors.text, paddingTop: 4 },
   mealMacros: { fontFamily: fonts.regular, fontSize: 12, color: colors.textCaption, paddingTop: 3 },

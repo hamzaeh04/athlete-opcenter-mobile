@@ -1,41 +1,56 @@
 import { StyleSheet, Text, View } from 'react-native';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
+import { useStepBack } from './useStepBack';
 
 import type { RootStackParamList } from '../../navigation/types';
 import { colors, fonts } from '../../theme';
-import { PrimaryButton } from '../../components/ui';
-import { Badge, Chip, GoldCheck, IconTile, SectionLabel, SelectCard, StepScreen, StepTitle } from '../../components/onboarding';
+import { FormError, PrimaryButton } from '../../components/ui';
+import { Badge, Chip, IconTile, Radio, SectionLabel, SelectCard, StepScreen, StepTitle } from '../../components/onboarding';
 import { COMING_SOON, SPORTS, SPORT_ORDER, SportId, useOnboarding } from '../../state/onboarding';
+import { useSession } from '../../state/session';
+import { useSubmit } from '../../state/useSubmit';
 
 type Props = NativeStackScreenProps<RootStackParamList, 'SportSelect'>;
 
 export default function SportSelectScreen({ navigation }: Props) {
+  const back = useStepBack('SportSelect');
   const { state, update } = useOnboarding();
 
-  const toggle = (id: SportId) => {
-    const on = state.sports.includes(id);
-    const sports = on ? state.sports.filter((s) => s !== id) : [...state.sports, id];
-    const positions = { ...state.positions };
-    if (on) delete positions[id];
-    update({ sports, positions });
+  // One sport at a time: picking another replaces it (its position goes with it).
+  const choose = (id: SportId) => {
+    if (state.sports.length === 1 && state.sports[0] === id) return;
+    const position = state.positions[id];
+    update({ sports: [id], positions: position ? { [id]: position } : {} });
   };
+  const session = useSession();
+  const { busy, error, submit } = useSubmit();
+
+  // The sport drives the program.
+  const next = () =>
+    submit(async () => {
+      await session.updateProfile({ sports: state.sports });
+      navigation.navigate('PositionSelect');
+    });
 
   return (
     <StepScreen
       step={3}
-      onBack={navigation.goBack}
+      onBack={back}
       footer={
-        <PrimaryButton label="Continue" disabled={state.sports.length === 0} onPress={() => navigation.navigate('PositionSelect')} />
+        <>
+          <FormError message={error} />
+          <PrimaryButton label={busy ? 'Saving…' : 'Continue'} loading={busy} disabled={state.sports.length !== 1 || busy} onPress={next} />
+        </>
       }
     >
-      <StepTitle title="What sports do you play?" subtitle="Select all that apply." />
+      <StepTitle title="What sport do you play?" subtitle="Pick one. You can change it later in Edit Profile." />
 
       {SPORT_ORDER.map((id) => {
         const sport = SPORTS[id];
-        const selected = state.sports.includes(id);
+        const selected = state.sports.length === 1 && state.sports[0] === id;
         const Icon = sport.icon;
         return (
-          <SelectCard key={id} selected={selected} onPress={() => toggle(id)} style={s.card}>
+          <SelectCard key={id} selected={selected} onPress={() => choose(id)} style={s.card}>
             <IconTile size={52} radius={14}>
               <Icon width={30} height={30} />
             </IconTile>
@@ -43,7 +58,7 @@ export default function SportSelectScreen({ navigation }: Props) {
               <Text style={[s.name, selected && { color: colors.gold }]}>{sport.name}</Text>
               <Text style={s.positions}>{sport.positions.join(', ')}</Text>
             </View>
-            <GoldCheck checked={selected} />
+            <Radio selected={selected} />
           </SelectCard>
         );
       })}

@@ -1,47 +1,68 @@
-import { useEffect, useRef, useState } from 'react';
-import { Animated, Easing, Pressable, StyleSheet, Text, View } from 'react-native';
-import Svg, { Defs, RadialGradient, Rect, Stop } from 'react-native-svg';
+import { useEffect, useState } from 'react';
+import { ActivityIndicator, Pressable, StyleSheet, Text, View } from 'react-native';
+import { useEvent, useEventListener } from 'expo';
+import { useVideoPlayer, VideoView, type VideoPlayer } from 'expo-video';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 
 import type { RootStackParamList } from '../../navigation/types';
+import type { FormVideo } from '../../api/workoutTypes';
+import { api } from '../../api/endpoints';
 import { colors, fonts, radii } from '../../theme';
+import { SlideUp } from '../../components/SlideUp';
 import { OutlineButton } from '../../components/ui';
 import { IconSquare } from '../../components/app';
-import { findExercise } from '../../state/workout';
-import { CloseSm, Loop, PlayLg, VideoOff } from '../../assets/icons';
+import { useSession } from '../../state/session';
+import { CloseSm, Loop, VideoOff } from '../../assets/icons';
 
 type Props = NativeStackScreenProps<RootStackParamList, 'FormVideo'>;
 
-const LOOP_MS = 10000;
 const DEFAULT_CUES = ['Move with control through the full range.', 'Brace your core before each rep.', 'Stop if anything hurts.'];
 
+/** The exercise's looping MuscleWiki clip and 2–3 form cues; cues only when there's no video or no connection. */
 export default function FormVideoModal({ navigation, route }: Props) {
-  const exercise = findExercise(route.params.exerciseId);
-  const name = route.params.name ?? exercise?.name ?? '';
-  // Only the original lift has footage in the sample data; swaps fall back to text cues.
-  const hasVideo = !route.params.name && !!exercise?.hasVideo;
-  const cues = exercise?.cues ?? DEFAULT_CUES;
+  const { exerciseId, name } = route.params;
+  const gender = useSession().me?.profile?.gender ?? 'male';
+  const [video, setVideo] = useState<FormVideo | null>(null);
+  const [failed, setFailed] = useState(false);
+
+  useEffect(() => {
+    let active = true;
+    api
+      .exerciseVideo(exerciseId, gender)
+      .then((v) => active && setVideo(v))
+      .catch(() => active && setFailed(true));
+    return () => {
+      active = false;
+    };
+  }, [exerciseId, gender]);
+
+  const cues = video?.cues.length ? video.cues : route.params.cues?.length ? route.params.cues : DEFAULT_CUES;
+  const loading = !video && !failed;
 
   return (
     <View style={s.root}>
       <Pressable style={s.backdrop} onPress={navigation.goBack} accessibilityLabel="Dismiss" />
-      <View style={s.card}>
+      <SlideUp variant="pop" style={s.card}>
         <View style={s.head}>
           <View style={{ flex: 1 }}>
             <Text style={s.eyebrow}>Form video</Text>
             <Text style={s.title} numberOfLines={1}>
-              {name}
+              {name ?? ''}
             </Text>
           </View>
           <IconSquare icon={CloseSm} tone="surface" size={40} onPress={navigation.goBack} label="Close" />
         </View>
 
-        {hasVideo ? (
-          <Player />
+        {loading ? (
+          <View style={[s.player, { alignItems: 'center', justifyContent: 'center' }]}>
+            <ActivityIndicator color={colors.gold} />
+          </View>
+        ) : video?.available && video.url ? (
+          <Clip url={video.url} />
         ) : (
           <View style={s.unavailable}>
             <VideoOff width={18} height={18} />
-            <Text style={s.unavailableText}>Video not available — text cues only.</Text>
+            <Text style={s.unavailableText}>{failed ? 'Video needs a connection — text cues only.' : 'Video not available — text cues only.'}</Text>
           </View>
         )}
 
@@ -58,61 +79,86 @@ export default function FormVideoModal({ navigation, route }: Props) {
         <View style={{ paddingTop: 10 }}>
           <OutlineButton label="Close" onPress={navigation.goBack} />
         </View>
-      </View>
+      </SlideUp>
     </View>
   );
 }
 
-/** Player chrome from the design. Playback is simulated until clip URLs come from the exercise library. */
-function Player() {
-  const [playing, setPlaying] = useState(false);
-  const progress = useRef(new Animated.Value(0.4)).current;
+/** The player is a native object: its settings are changed through it, not React state. */
+function setLoop(player: VideoPlayer, value: boolean) {
+  player.loop = value;
+}
 
-  useEffect(() => {
-    if (!playing) {
-      progress.stopAnimation();
-      return;
+/**
+ * The MuscleWiki clip (8–12 s), looping. MuscleWiki clips have no sound (video
+ * track only), so there's no mute control. Loop is a toggle; tapping the video
+ * pauses and resumes it. Streamed only: MuscleWiki doesn't allow storing them.
+ */
+function Clip({ url }: { url: string }) {
+  const [loop, setLoopOn] = useState(true);
+  const player = useVideoPlayer(url, (p) => {
+    p.loop = true;
+    p.muted = true;
+    p.play();
+  });
+  const { isPlaying } = useEvent(player, 'playingChange', {
+    isPlaying: player.playing,
+  });
+
+  // Backup for looping: some Android players stop at the end even with `loop` set.
+  useEventListener(player, 'playToEnd', () => {
+    if (!loop) return;
+    player.replay();
+    player.play();
+  });
+
+  const toggleLoop = () => {
+    setLoop(player, !loop);
+    setLoopOn(!loop);
+    // Turned back on after the clip ended: start it again.
+    if (!loop && !player.playing) {
+      player.replay();
+      player.play();
     }
-    const loop = Animated.loop(
-      Animated.sequence([
-        Animated.timing(progress, { toValue: 1, duration: LOOP_MS * 0.6, easing: Easing.linear, useNativeDriver: false }),
-        Animated.timing(progress, { toValue: 0, duration: 0, useNativeDriver: false }),
-        Animated.timing(progress, { toValue: 0.4, duration: LOOP_MS * 0.4, easing: Easing.linear, useNativeDriver: false }),
-      ]),
-    );
-    loop.start();
-    return () => loop.stop();
-  }, [playing, progress]);
-
-  const width = progress.interpolate({ inputRange: [0, 1], outputRange: ['0%', '100%'] });
+  };
+  const togglePlaying = () => {
+    if (player.playing) player.pause();
+    else {
+      // Ended (not looping): start from the beginning.
+      if (player.duration > 0 && player.currentTime >= player.duration - 0.1) player.replay();
+      player.play();
+    }
+  };
 
   return (
     <View style={s.player}>
-      <Svg style={StyleSheet.absoluteFill} viewBox="0 0 320 200" preserveAspectRatio="none">
-        <Defs>
-          <RadialGradient id="g" cx="160" cy="80" rx="200" ry="200" gradientUnits="userSpaceOnUse">
-            <Stop offset="0" stopColor="#2a2410" />
-            <Stop offset="0.7" stopColor="#121217" />
-          </RadialGradient>
-        </Defs>
-        <Rect width="320" height="200" fill="url(#g)" />
-      </Svg>
-      <View style={s.pills}>
-        <View style={s.pill}>
-          <Loop width={12} height={12} />
-          <Text style={s.pillText}>Loop 8–12 s</Text>
-        </View>
-        <View style={s.pill}>
-          <Text style={s.pillText}>Muted</Text>
-        </View>
-      </View>
-      <Pressable onPress={() => setPlaying((p) => !p)} style={[s.play, playing && { opacity: 0.6 }]} accessibilityLabel={playing ? 'Pause' : 'Play'}>
-        <PlayLg width={26} height={26} />
+      <VideoView player={player} style={StyleSheet.absoluteFill} contentFit="contain" nativeControls={false} />
+      <Pressable
+        style={StyleSheet.absoluteFill}
+        onPress={togglePlaying}
+        accessibilityRole="button"
+        accessibilityLabel={isPlaying ? 'Pause video' : 'Play video'}
+      >
+        {!isPlaying ? (
+          <View style={s.paused}>
+            <Text style={s.pausedText}>▶</Text>
+          </View>
+        ) : null}
       </Pressable>
-      <View style={s.track}>
-        <Animated.View style={[s.trackFill, { width }]} />
+      <View style={s.pills}>
+        <Pressable
+          onPress={toggleLoop}
+          hitSlop={6}
+          style={[s.pill, loop && s.pillOn]}
+          accessibilityRole="switch"
+          accessibilityState={{ checked: loop }}
+          accessibilityLabel="Loop"
+        >
+          <Loop width={12} height={12} />
+          <Text style={[s.pillText, loop && s.pillTextOn]}>{loop ? 'Loop on' : 'Loop off'}</Text>
+        </Pressable>
       </View>
-      <View style={[s.pill, s.source]}>
+      <View style={[s.pill, s.source]} pointerEvents="none">
         <Text style={s.pillText}>MuscleWiki</Text>
       </View>
     </View>
@@ -121,7 +167,11 @@ function Player() {
 
 const s = StyleSheet.create({
   root: { flex: 1, justifyContent: 'center', paddingHorizontal: 16 },
-  backdrop: { position: 'absolute', inset: 0, backgroundColor: 'rgba(0,0,0,0.62)' },
+  backdrop: {
+    position: 'absolute',
+    inset: 0,
+    backgroundColor: 'rgba(0,0,0,0.62)',
+  },
   card: {
     backgroundColor: colors.surface,
     borderWidth: 1,
@@ -134,8 +184,19 @@ const s = StyleSheet.create({
     shadowRadius: 40,
   },
   head: { flexDirection: 'row', alignItems: 'center', gap: 12 },
-  eyebrow: { fontFamily: fonts.extrabold, fontSize: 11, letterSpacing: 1.8, textTransform: 'uppercase', color: colors.gold },
-  title: { fontFamily: fonts.extrabold, fontSize: 20, color: colors.text, paddingTop: 4 },
+  eyebrow: {
+    fontFamily: fonts.extrabold,
+    fontSize: 11,
+    letterSpacing: 1.8,
+    textTransform: 'uppercase',
+    color: colors.gold,
+  },
+  title: {
+    fontFamily: fonts.extrabold,
+    fontSize: 20,
+    color: colors.text,
+    paddingTop: 4,
+  },
 
   player: {
     marginTop: 14,
@@ -144,27 +205,50 @@ const s = StyleSheet.create({
     borderWidth: 1,
     borderColor: colors.border,
     overflow: 'hidden',
+    backgroundColor: '#121217',
+  },
+  pills: {
+    position: 'absolute',
+    top: 12,
+    left: 12,
+    flexDirection: 'row',
+    gap: 6,
+  },
+  pill: {
+    height: 24,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 5,
+    paddingHorizontal: 10,
+    borderRadius: 12,
+    backgroundColor: 'rgba(0,0,0,0.6)',
+  },
+  pillText: {
+    fontFamily: fonts.bold,
+    fontSize: 11,
+    letterSpacing: 0.3,
+    color: colors.textMuted,
+  },
+  pillOn: {
+    backgroundColor: 'rgba(0,0,0,0.75)',
+    borderWidth: 1,
+    borderColor: colors.goldBorder,
+  },
+  pillTextOn: { color: colors.gold },
+  paused: {
+    position: 'absolute',
+    alignSelf: 'center',
+    top: '50%',
+    marginTop: -26,
+    width: 52,
+    height: 52,
+    borderRadius: 26,
+    backgroundColor: 'rgba(0,0,0,0.55)',
     alignItems: 'center',
     justifyContent: 'center',
   },
-  pills: { position: 'absolute', top: 12, left: 12, flexDirection: 'row', gap: 6 },
-  pill: { height: 24, flexDirection: 'row', alignItems: 'center', gap: 5, paddingHorizontal: 10, borderRadius: 12, backgroundColor: 'rgba(0,0,0,0.6)' },
-  pillText: { fontFamily: fonts.bold, fontSize: 11, letterSpacing: 0.3, color: colors.textMuted },
-  play: {
-    width: 64,
-    height: 64,
-    borderRadius: 32,
-    backgroundColor: 'rgba(212,160,23,0.92)',
-    alignItems: 'center',
-    justifyContent: 'center',
-    shadowColor: colors.gold,
-    shadowOffset: { width: 0, height: 10 },
-    shadowOpacity: 0.35,
-    shadowRadius: 30,
-  },
-  track: { position: 'absolute', left: 12, right: 12, top: 157, height: 3, borderRadius: 2, backgroundColor: 'rgba(255,255,255,0.15)', overflow: 'hidden' },
-  trackFill: { height: 3, borderRadius: 2, backgroundColor: colors.gold },
-  source: { position: 'absolute', right: 12, top: 162 },
+  pausedText: { fontSize: 22, color: colors.text, marginLeft: 3 },
+  source: { position: 'absolute', right: 12, bottom: 12 },
 
   unavailable: {
     marginTop: 14,
@@ -176,11 +260,37 @@ const s = StyleSheet.create({
     borderStyle: 'dashed',
     borderColor: colors.borderStrong,
   },
-  unavailableText: { flex: 1, fontFamily: fonts.regular, fontSize: 13, lineHeight: 19, color: colors.textWarm },
+  unavailableText: {
+    flex: 1,
+    fontFamily: fonts.regular,
+    fontSize: 13,
+    lineHeight: 19,
+    color: colors.textWarm,
+  },
 
-  cuesLabel: { fontFamily: fonts.semibold, fontSize: 12, letterSpacing: 0.8, textTransform: 'uppercase', color: colors.textMuted, paddingTop: 16 },
+  cuesLabel: {
+    fontFamily: fonts.semibold,
+    fontSize: 12,
+    letterSpacing: 0.8,
+    textTransform: 'uppercase',
+    color: colors.textMuted,
+    paddingTop: 16,
+  },
   cue: { flexDirection: 'row', gap: 12 },
-  cueNum: { width: 24, height: 24, borderRadius: 12, backgroundColor: colors.goldTint, alignItems: 'center', justifyContent: 'center' },
+  cueNum: {
+    width: 24,
+    height: 24,
+    borderRadius: 12,
+    backgroundColor: colors.goldTint,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
   cueNumText: { fontFamily: fonts.extrabold, fontSize: 12, color: colors.gold },
-  cueText: { flex: 1, fontFamily: fonts.regular, fontSize: 14, lineHeight: 20, color: colors.textCue },
+  cueText: {
+    flex: 1,
+    fontFamily: fonts.regular,
+    fontSize: 14,
+    lineHeight: 20,
+    color: colors.textCue,
+  },
 });

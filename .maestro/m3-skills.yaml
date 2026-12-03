@@ -1,0 +1,129 @@
+# Milestone 3 · Skills (docs/qa-m3.md SK1–SK13) for a Softball Pitcher, logged in already.
+#   maestro test .maestro/m3-skills.yaml
+appId: host.exp.Exponent
+---
+- runFlow: open-app.yaml
+- tapOn:
+    point: '50%,94%'
+- extendedWaitUntil:
+    visible: 'Skills practice plans'
+    timeout: 20000
+# The button can sit under the tab bar when the day has several events.
+- swipe:
+    start: '50%,70%'
+    end: '50%,25%'
+    duration: 500
+- tapOn: 'Skills practice plans'
+# SK1–SK3: the athlete's sport and position, their plans first.
+- extendedWaitUntil:
+    visible: 'For your position'
+    timeout: 20000
+- assertVisible: '.*For Softball · Pitcher.*'
+- assertVisible: '.*Windmill Mechanics & Speed.*'
+- assertVisible: '.*Spin & Movement Pitches.*'
+- assertVisible: '.*Arm care linked.*'
+- assertNotVisible: '.*Pitcher Velocity Builder.*'
+- takeScreenshot: sk1-plans
+- scrollUntilVisible:
+    element: 'Other Softball plans'
+- takeScreenshot: sk1-other-plans
+- scrollUntilVisible:
+    element: '.*Windmill Mechanics & Speed.*'
+    direction: UP
+
+# SK4: a plan with its suggested days, today, 4:00 PM, drills.
+- tapOn: '.*Windmill Mechanics & Speed.*'
+- waitForAnimationToEnd:
+    timeout: 5000
+- takeScreenshot: sk4-plan
+# SK6: no days → an error. Suggested days are Mon, Wed, Fri.
+- tapOn: '^M$'
+- tapOn: '^W$'
+- tapOn: '^F$'
+- tapOn: 'Add to calendar'
+- extendedWaitUntil:
+    visible: 'Pick at least one practice day.'
+    timeout: 5000
+- takeScreenshot: sk6-no-days
+# SK7: back to Mon, Wed, Fri → its sessions go on the calendar.
+- tapOn: '^M$'
+- tapOn: '^W$'
+- tapOn: '^F$'
+- tapOn: 'Add to calendar'
+- extendedWaitUntil:
+    visible: 'Skills practice plans'
+    timeout: 20000
+- extendedWaitUntil:
+    visible: '.*Windmill Mechanics & Speed · Day.*4:00.PM.*'
+    timeout: 10000
+- takeScreenshot: sk7-sessions
+
+# SK8: a session opens as an editable event, with its drills and a link to the plan.
+- tapOn: '.*Windmill Mechanics & Speed · Day.*'
+- waitForAnimationToEnd:
+    timeout: 5000
+- takeScreenshot: sk8-session
+- tapOn:
+    point: '89%,16%'
+- waitForAnimationToEnd:
+    timeout: 3000
+
+# SK9: the Active plan card.
+- swipe:
+    start: '50%,70%'
+    end: '50%,25%'
+    duration: 500
+- tapOn: 'Skills practice plans'
+- extendedWaitUntil:
+    visible: 'Active plan'
+    timeout: 20000
+- assertVisible: '.*Week 1 of 4.*'
+- takeScreenshot: sk9-active
+
+# SK11: another plan asks before switching.
+- tapOn: '.*Spin & Movement Pitches.*'
+- waitForAnimationToEnd:
+    timeout: 5000
+- tapOn: 'Add to calendar'
+- extendedWaitUntil:
+    visible: 'Switch to Spin & Movement Pitches\?'
+    timeout: 5000
+- takeScreenshot: sk11-confirm
+- tapOn: 'Switch plan'
+- extendedWaitUntil:
+    visible: 'Skills practice plans'
+    timeout: 20000
+- takeScreenshot: sk11-switched
+
+# SK13: stop the plan.
+- swipe:
+    start: '50%,70%'
+    end: '50%,25%'
+    duration: 500
+- tapOn: 'Skills practice plans'
+- extendedWaitUntil:
+    visible: 'Active plan'
+    timeout: 20000
+- assertVisible: '.*Spin & Movement Pitches.*'
+- tapOn: 'Edit'
+- waitForAnimationToEnd:
+    timeout: 5000
+# The link sits below the drills; bring it above the footer button.
+- swipe:
+    start: '50%,70%'
+    end: '50%,20%'
+    duration: 500
+- swipe:
+    start: '50%,70%'
+    end: '50%,20%'
+    duration: 500
+- tapOn: 'Stop this plan'
+- extendedWaitUntil:
+    visible: 'Stop this plan\?'
+    timeout: 5000
+- tapOn: 'Stop plan'
+- extendedWaitUntil:
+    visible: 'For your position'
+    timeout: 20000
+- assertNotVisible: 'Active plan'
+- takeScreenshot: sk13-stopped

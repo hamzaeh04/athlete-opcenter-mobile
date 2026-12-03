@@ -1,77 +1,303 @@
-import { useEffect, useState } from 'react';
-import { Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
-import { LinearGradient } from 'expo-linear-gradient';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { ActivityIndicator, Alert, Keyboard, Pressable, StyleSheet, Text, View } from 'react-native';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 
 import type { RootStackParamList } from '../../navigation/types';
-import { colors, fonts, goldDiagonal, goldHorizontal, radii } from '../../theme';
-import { PrimaryButton } from '../../components/ui';
-import { AppScreen, Card, GlowCard, GoldButton, IconSquare, LinkText } from '../../components/app';
+import type { Environment, PlannedSection, Session, SessionSummary } from '../../api/workoutTypes';
+import { colors, fonts, radii } from '../../theme';
+import { FormError, OutlineButton, PrimaryButton } from '../../components/ui';
+import { AppScreen, Card, LinkText } from '../../components/app';
 import { Segmented } from '../../components/onboarding';
-import { useOnboarding } from '../../state/onboarding';
-import {
-  Equipment,
-  Exercise,
-  Phase,
-  PHASE_DAYS,
-  phaseDaysDone,
-  phaseLabel,
-  PHASES,
-  Section,
-  TODAY,
-  unlockedPhaseIndex,
-  useWorkout,
-} from '../../state/workout';
-import {
-  ArmCareSm,
-  BoltGoldMd,
-  CheckGreenSm,
-  CheckSm,
-  ChevronDownSm,
-  ChevronRight,
-  ChevronRightSm,
-  LockSm,
-  PlayGold,
-  Swap,
-  Timer,
-} from '../../assets/icons';
+import { ItemCard } from '../../components/workout/ItemCard';
+import { RestTimer } from '../../components/workout/RestTimer';
+import { SkeletonCard } from '../../components/Skeleton';
+import { animateLayout, haptic, useDelayedFlag } from '../../ux/feedback';
+import { useSession, errorMessage } from '../../state/session';
+import { useTraining, type RestState } from '../../state/training';
+import { canContinue, hasWork, progressOf, summarize } from '../../sync/summary';
+import { canEdit } from '../../sync/reducer';
+import { ArmCareSm, CheckGreenSm, ChevronDownSm, ChevronRight, LockSm, Timer } from '../../assets/icons';
 
 type Props = NativeStackScreenProps<RootStackParamList, 'Workout'>;
 
-export default function WorkoutScreen({ navigation }: Props) {
-  const workout = useWorkout();
-  const { state } = workout;
-  const { state: profile } = useOnboarding();
-  const throwsBall = profile.sports.length === 0 || profile.sports.some((s) => s === 'baseball' || s === 'softball');
+/** "Monday, Dec 7" for the lead-in note. */
+const startLabel = (date: string) =>
+  new Date(`${date}T12:00:00Z`).toLocaleDateString('en-US', { weekday: 'long', month: 'short', day: 'numeric', timeZone: 'UTC' });
 
-  const [open, setOpen] = useState<string>(() => firstIncomplete(TODAY.sections, state.done)?.id ?? 'strength');
-  const [current, setCurrent] = useState<string | undefined>(() => firstPending(TODAY.sections.find((s) => s.id === open), state.done));
+export default function WorkoutScreen({ navigation, route }: Props) {
+  const training = useTraining();
+  const { me, updateProfile } = useSession();
+  const profile = me?.profile;
+  // Fixed when the screen opens: a workout that runs past midnight stays on the day it began.
+  const [date] = useState(() => route.params?.date ?? training.today);
+  const day = training.days[date];
+  const [loading, setLoading] = useState(!day);
+  const [loadError, setLoadError] = useState<string | null>(null);
+  const [open, setOpen] = useState<string | null>(null);
+  const [current, setCurrent] = useState<string | null>(null);
+  // The rest timer is kept on the phone too: killing the app mid-rest brings it back running.
+  const [rest, setRestState] = useState<{ endsAt: number; total: number } | null>(() => training.restFor(route.params?.date ?? training.today));
+  const setRest = useCallback(
+    (next: RestState | null | ((r: RestState | null) => RestState | null)) =>
+      setRestState((current) => {
+        const value = typeof next === 'function' ? next(current) : next;
+        training.saveRest(date, value);
+        return value;
+      }),
+    [training, date],
+  );
+  const [finishing, setFinishing] = useState(false);
+  const [editing, setEditing] = useState(false);
 
-  useEffect(() => workout.start(), []); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => {
+    let active = true;
+    training
+      .load(date)
+      .then(() => active && setLoadError(null))
+      .catch((e) => active && setLoadError(errorMessage(e)))
+      .finally(() => active && setLoading(false));
+    return () => {
+      active = false;
+    };
+    // Load once per date; the provider keeps it current afterwards.
+  }, [date]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  const toggleSection = (section: Section) => {
-    if (open === section.id) {
-      setOpen('');
-      return;
-    }
-    setOpen(section.id);
-    setCurrent(firstPending(section, state.done));
+  const session = day?.session ?? null;
+  const plan = session?.plan ?? day?.plan ?? null;
+
+  // Opening a workout doesn't start it: looking at today's plan shouldn't leave an
+  // unfinished session behind. "Start workout" or the first set does. The rest-day
+  // bonus is the exception: its button is the decision, and its plan comes with the start.
+  const started = useRef<string | null>(null);
+  const bonus = !!route.params?.bonus;
+  useEffect(() => {
+    if (!day || session || started.current === date) return;
+    if (!bonus || !day.restDay) return;
+    started.current = date;
+    training.dispatch(date, { type: 'session.start', environment: plan?.environment ?? profile?.environment ?? 'full', bonus: day.restDay || undefined });
+  }, [day, session, plan, date, bonus, profile?.environment, training]);
+
+  const warmupDone = useMemo(() => {
+    const warmup = plan?.sections.find((s) => s.key === 'warmup');
+    return !warmup || warmup.items.every((i) => session?.items[i.key]?.status === 'done');
+  }, [plan, session]);
+
+  // Resume where the athlete left off: the first section and item not done yet.
+  const resumeSection = plan?.sections.find((s) => s.items.some((i) => !isFinished(session, i.key)));
+  const openKey = open ?? resumeSection?.key ?? plan?.sections[0]?.key ?? null;
+  const openSection = plan?.sections.find((s) => s.key === openKey);
+  const currentKey = current ?? openSection?.items.find((i) => !isFinished(session, i.key))?.key ?? openSection?.items[0]?.key ?? null;
+
+  const isLocked = useCallback((section: PlannedSection) => !warmupDone && (section.key === 'lift' || section.key === 'speed'), [warmupDone]);
+  const endRest = useCallback(() => setRest(null), [setRest]);
+  // Only worth a banner when it lasts: a sync that lands in a second shouldn't flash one on every set.
+  const slowSync = useDelayedFlag(training.pending > 0, 2500);
+
+  if (loading || (!day && !loadError)) {
+    return (
+      <AppScreen title="Workout" onBack={navigation.goBack} bodyStyle={{ gap: 10 }}>
+        <SkeletonCard rows={1} style={{ height: 70 }} />
+        <SkeletonCard rows={2} />
+        <SkeletonCard rows={4} />
+        <SkeletonCard rows={2} />
+      </AppScreen>
+    );
+  }
+
+  if (bonus && !session && !loadError) {
+    return (
+      <AppScreen title="Bonus Mobility" onBack={navigation.goBack}>
+        <ActivityIndicator color={colors.gold} style={{ marginTop: 60 }} />
+      </AppScreen>
+    );
+  }
+
+  if (!plan || (day?.restDay && !session)) {
+    return (
+      <RestDay
+        error={loadError}
+        offline={!!day?.offline}
+        onBack={navigation.goBack}
+        onBonus={() => navigation.setParams({ bonus: true })}
+        bonusAvailable={!loadError}
+      />
+    );
+  }
+
+  const throwsBall = plan.sport === 'baseball' || plan.sport === 'softball';
+  const finished = session?.status === 'completed';
+  // Continuing a finished workout (same day): it works like an open one until "Finish workout".
+  const continuing = finished && !!session?.resumedAt;
+  // A finished workout opens view-only; "Edit" (for 7 days) unlocks corrections.
+  const completed = finished && !editing && !continuing;
+  // Finished today: "Resume workout" picks it back up (until midnight).
+  const resumable = completed && canContinue(session, training.today);
+  const notToday = date !== training.today;
+  // Where the athlete is in the cycle (the server's view; the offline pack's when offline).
+  const phase = day?.program ?? null;
+
+  const setEnvironment = (environment: Environment) => {
+    if (finished) return;
+    animateLayout();
+    training.dispatch(date, { type: 'session.environment', environment });
+    // Remembered for the next workouts too.
+    updateProfile({ environment }).catch(() => undefined);
   };
 
-  const finish = () => {
-    const summary = workout.finish();
-    navigation.replace('WorkoutComplete', summary);
+  const ask = (title: string, message: string, stay: string, go: string, destructive = false) =>
+    new Promise<boolean>((resolve) =>
+      Alert.alert(title, message, [
+        { text: stay, style: 'cancel', onPress: () => resolve(false) },
+        { text: go, style: destructive ? 'destructive' : 'default', onPress: () => resolve(true) },
+      ]),
+    );
+
+  const resume = () => {
+    haptic.tap();
+    animateLayout();
+    training.dispatch(date, { type: 'session.resume' });
+    // Open at the first exercise not done yet.
+    setOpen(null);
+    setCurrent(null);
+  };
+
+  const finish = async () => {
+    if (!session) {
+      haptic.tap();
+      training.dispatch(date, { type: 'session.start', environment: plan.environment });
+      return;
+    }
+    if (editing) {
+      // Corrections are saved as they're made; the server recalculates the summary and weights.
+      haptic.success();
+      animateLayout();
+      setEditing(false);
+      return;
+    }
+    if (completed) {
+      navigation.goBack();
+      return;
+    }
+    if (!hasWork(session)) {
+      // Nothing to save: offer to drop it rather than record an empty workout.
+      if (await ask('Nothing logged yet', 'Log a set or tick an exercise to save this workout.', 'Keep training', 'Discard workout', true)) {
+        training.discard(date);
+        navigation.goBack();
+      }
+      return;
+    }
+    if (!summarize(session, new Map(), new Date()).counted) {
+      const { finished, total } = progressOf(session);
+      const go = await ask(
+        'Finish early?',
+        `${finished} of ${total} exercises done. A workout counts toward your streak once the warm-up, 2 main lifts and the cool-down are done. What you logged is saved either way.`,
+        'Keep going',
+        'Finish anyway',
+      );
+      if (!go) {
+        animateLayout();
+        setOpen(null);
+        setCurrent(null);
+        return;
+      }
+    }
+    setFinishing(true);
+    setRest(null);
+    const summary: SessionSummary | null = await training.complete(date);
+    setFinishing(false);
+    haptic.success();
+    navigation.replace('WorkoutComplete', {
+      minutes: summary?.minutes ?? 0,
+      sets: summary?.sets ?? 0,
+      volume: summary?.volume ?? 0,
+      prs: (summary?.prs ?? []).map((pr) => ({ lift: pr.name, value: pr.weight, delta: pr.weight - pr.previous })),
+      title: session?.bonus ? 'Bonus mobility complete' : undefined,
+      planTitle: plan.title,
+      redo: (summary?.tests ?? []).filter((t) => t.status === 'failed').map((t) => ({ lift: t.name, value: t.weight, best: t.best })),
+    });
+  };
+
+  /** After an exercise is done or skipped: open the next unfinished one, or the next section. */
+  const advance = (section: PlannedSection, doneKey: string) => {
+    const left = section.items.filter((i) => i.key !== doneKey && !isFinished(session, i.key));
+    setCurrent(left[0]?.key ?? null);
+    if (!left.length) setOpen(null);
   };
 
   return (
     <AppScreen
-      title={TODAY.title}
+      title={session?.bonus ? 'Bonus Mobility' : plan.title}
       onBack={navigation.goBack}
-      right={<ElapsedTimer startedAt={state.startedAt} />}
+      right={session && !completed ? <ElapsedTimer startedAt={session.startedAt} breakMs={session.breakMs} /> : null}
       bodyStyle={{ gap: 8 }}
-      footer={<PrimaryButton label="Finish workout" onPress={finish} />}
+      hideFooterWhileTyping
+      footer={
+        <View>
+          {rest ? (
+            <RestTimer
+              key={rest.endsAt - rest.total * 1000}
+              endsAt={rest.endsAt}
+              total={rest.total}
+              onDone={endRest}
+              onAdjust={(seconds) => setRest((r) => (r ? { endsAt: Math.max(Date.now(), r.endsAt + seconds * 1000), total: Math.max(1, r.total + seconds) } : r))}
+            />
+          ) : null}
+          {resumable ? (
+            <View style={{ gap: 10 }}>
+              <PrimaryButton label="Resume workout" onPress={resume} />
+              <OutlineButton label="Done" onPress={finish} />
+            </View>
+          ) : (
+            <PrimaryButton
+              label={finishing ? 'Saving…' : editing ? 'Done editing' : completed ? 'Done' : session ? 'Finish workout' : 'Start workout'}
+              loading={finishing}
+              disabled={finishing}
+              onPress={finish}
+            />
+          )}
+        </View>
+      }
     >
-      <Segmented<Equipment>
+      {continuing ? (
+        <View style={[s.notice, { borderColor: colors.goldBorder }]}>
+          <Text style={s.noticeText}>Continuing today’s workout. Pick up where you left off, then tap Finish workout.</Text>
+        </View>
+      ) : editing ? (
+        <View style={[s.notice, { borderColor: colors.goldBorder }]}>
+          <Text style={s.noticeText}>Editing a finished workout. Changes save as you make them; PRs and stats update.</Text>
+        </View>
+      ) : completed ? (
+        <View style={s.notice}>
+          <CheckGreenSm width={14} height={14} />
+          <Text style={s.noticeText}>Completed{notToday ? ` on ${dayLabel(date)}` : ''} · view only</Text>
+          {session && canEdit(session) ? (
+            <LinkText
+              onPress={() => {
+                haptic.tap();
+                animateLayout();
+                setEditing(true);
+              }}
+            >
+              Edit
+            </LinkText>
+          ) : null}
+        </View>
+      ) : notToday ? (
+        <View style={s.notice}>
+          <Text style={s.noticeText}>{dayLabel(date)}’s workout. Finish it here, or go back to discard it from Home.</Text>
+        </View>
+      ) : null}
+
+      {day?.offline || !training.online || slowSync ? (
+        <View style={s.offline}>
+          <Text style={s.offlineText}>
+            {training.online ? `Saving ${training.pending} change(s)…` : 'Offline — your sets are saved on this phone and will sync.'}
+          </Text>
+        </View>
+      ) : null}
+
+      {finished ? null : (
+      <Segmented<Environment>
         height={32}
         fontSize={13}
         options={[
@@ -79,22 +305,29 @@ export default function WorkoutScreen({ navigation }: Props) {
           { value: 'home', label: 'Home Gym' },
           { value: 'bodyweight', label: 'Bodyweight' },
         ]}
-        value={state.equipment}
-        onChange={workout.setEquipment}
+        value={session?.environment ?? plan.environment}
+        onChange={setEnvironment}
       />
-      <PhaseSelector value={state.phase} daysCompleted={state.daysCompleted} onChange={workout.setPhase} />
-      <PhaseProgress phase={state.phase} daysCompleted={state.daysCompleted} />
+      )}
 
-      <GlowCard style={s.banner}>
-        <BoltGoldMd width={20} height={20} />
-        <Text style={s.bannerText}>
-          <Text style={{ fontFamily: fonts.extrabold }}>3RM test due</Text>
-          <Text style={{ color: colors.textMuted }}> — every 2 months</Text>
-        </Text>
-        <GoldButton label="Test now" height={36} radius={10} fontSize={13} onPress={() => navigation.navigate('ThreeRMTest')} />
-      </GlowCard>
+      {phase ? (
+        <View style={s.phaseCard}>
+          <Text style={s.phaseTitle}>
+            {phase.label}
+            <Text style={s.phaseWeek}>
+              {' '}
+              · Week {phase.week} of {phase.weeks}
+            </Text>
+          </Text>
+          <Text style={s.phaseNote}>
+            {phase.leadIn
+              ? `Your program starts ${startLabel(phase.startsOn)}. Train with these workouts until then.`
+              : `Week ${phase.cycleWeek} of your ${phase.cycleWeeks}-week cycle. Your phase moves forward as you train.`}
+          </Text>
+        </View>
+      ) : null}
 
-      {throwsBall ? (
+      {throwsBall && !session?.bonus ? (
         <View style={s.armRow}>
           <View style={s.armLeft}>
             <ArmCareSm width={16} height={16} />
@@ -104,203 +337,178 @@ export default function WorkoutScreen({ navigation }: Props) {
         </View>
       ) : null}
 
-      {TODAY.sections.map((section) => {
-        const doneCount = section.exercises.filter((e) => state.done[e.id]).length;
-        const complete = doneCount === section.exercises.length;
-        const expanded = open === section.id;
+      {plan.sections.map((section) => {
+        const finished = section.items.filter((i) => isFinished(session, i.key)).length;
+        const complete = finished === section.items.length;
+        const expanded = openKey === section.key;
+        const locked = isLocked(section);
         return (
-          <Card key={section.id} style={[s.section, expanded && { borderColor: 'rgba(212,160,23,0.4)' }]}>
-            <Pressable style={s.sectionHead} onPress={() => toggleSection(section)} accessibilityState={{ expanded }}>
+          <Card key={section.key} style={[s.section, expanded && !locked && { borderColor: 'rgba(212,160,23,0.4)' }]}>
+            <Pressable
+              style={({ pressed }) => [s.sectionHead, pressed && { opacity: 0.7 }]}
+              onPress={() => {
+                haptic.select();
+                animateLayout();
+                setOpen(expanded ? '' : section.key);
+                setCurrent(null);
+              }}
+              accessibilityState={{ expanded }}
+            >
               <Text style={s.sectionTitle}>
-                {section.name} <Text style={s.sectionCount}>· {section.exercises.length}</Text>
+                {section.title} <Text style={s.sectionCount}>· {section.items.length}</Text>
+                {section.minutes ? <Text style={s.sectionCount}> · ~{section.minutes} min</Text> : null}
               </Text>
               <View style={s.progress}>
+                {locked ? <LockSm width={13} height={13} /> : null}
                 <Text style={[s.progressText, complete && { color: colors.success }]}>
-                  {doneCount}/{section.exercises.length}
+                  {finished}/{section.items.length}
                 </Text>
                 {complete ? <CheckGreenSm width={14} height={14} /> : null}
                 {expanded ? <ChevronDownSm width={16} height={16} /> : <ChevronRight width={16} height={16} />}
               </View>
             </Pressable>
 
-            {expanded
-              ? section.exercises.map((ex, i) =>
-                  ex.id === current ? (
-                    <CurrentExercise
-                      key={ex.id}
-                      exercise={ex}
-                      first={i === 0}
-                      onSwap={() => navigation.navigate('SwapExercise', { exerciseId: ex.id })}
-                      onVideo={() => navigation.navigate('FormVideo', { exerciseId: ex.id })}
-                    />
-                  ) : (
-                    <CompactExercise key={ex.id} exercise={ex} onOpen={() => setCurrent(ex.id)} />
-                  ),
-                )
-              : null}
+            {expanded && locked ? (
+              <Text style={s.lockedText}>Complete your warm-up to unlock today’s lifts.</Text>
+            ) : expanded ? (
+              section.items.map((item, i) => (
+                <ItemCard
+                  key={item.key}
+                  item={item}
+                  state={session?.items[item.key]}
+                  section={section.key}
+                  readOnly={completed}
+                  expanded={item.key === currentKey}
+                  first={i === 0}
+                  lastWeight={day?.lastWeights[session?.items[item.key]?.swappedTo?.exerciseId ?? item.exerciseId]}
+                  draft={training.draftFor(date, item.key)}
+                  onDraft={(draft) => training.saveDraft(date, item.key, draft)}
+                  onExpand={() => {
+                    animateLayout();
+                    setCurrent(item.key);
+                  }}
+                  onToggleDone={(done) => {
+                    if (done) haptic.success();
+                    else haptic.medium();
+                    animateLayout();
+                    training.dispatch(date, { type: 'item.status', itemKey: item.key, status: done ? 'done' : 'pending' });
+                    if (done) advance(section, item.key);
+                  }}
+                  onLogAll={(entries) => {
+                    // The whole exercise ticked: its remaining sets are logged with the weights shown, so they count and are remembered.
+                    Keyboard.dismiss();
+                    haptic.success();
+                    animateLayout();
+                    for (const set of entries) training.dispatch(date, { type: 'set.log', itemKey: item.key, ...set });
+                    training.dispatch(date, { type: 'item.status', itemKey: item.key, status: 'done' });
+                    // ★ lifts wait for the RPE answer before moving on.
+                    if (item.threeRm) setCurrent(item.key);
+                    else advance(section, item.key);
+                  }}
+                  onSkip={(reason) => {
+                    haptic.tap();
+                    animateLayout();
+                    training.dispatch(date, { type: 'item.skip', itemKey: item.key, reason });
+                    advance(section, item.key);
+                  }}
+                  onLog={(entries) => {
+                    Keyboard.dismiss();
+                    animateLayout();
+                    for (const set of entries) training.dispatch(date, { type: 'set.log', itemKey: item.key, ...set });
+                    if (entries.some((set) => set.rpe != null)) {
+                      haptic.select(); // an RPE answer, not a new set
+                      // The last set's answer was all that kept a finished ★ lift open.
+                      if (session?.items[item.key]?.status === 'done') advance(section, item.key);
+                      return;
+                    }
+                    const keyOf = (x: { index: number; side: string | null }) => `${x.index}:${x.side ?? ''}`;
+                    const logged = new Set([...(session?.items[item.key]?.sets ?? []).map(keyOf), ...entries.map(keyOf)]);
+                    const perSet = entries.length;
+                    // Every set logged: tick the exercise and move on; otherwise rest before the next one.
+                    if (logged.size >= item.prescription.sets * perSet) {
+                      haptic.success();
+                      training.dispatch(date, { type: 'item.status', itemKey: item.key, status: 'done' });
+                      // ★ lifts wait for the RPE answer before moving on.
+                      if (!item.threeRm) advance(section, item.key);
+                    } else {
+                      haptic.tap();
+                      if (item.restSeconds) setRest({ endsAt: Date.now() + item.restSeconds * 1000, total: item.restSeconds });
+                    }
+                  }}
+                  onDeleteSet={(index, side) => {
+                    haptic.medium();
+                    animateLayout();
+                    training.dispatch(date, { type: 'set.delete', itemKey: item.key, index, side });
+                  }}
+                  onSwap={
+                    (item.family ?? item.pattern) && section.key === 'lift' && !completed
+                      ? () => navigation.navigate('SwapExercise', { date, itemKey: item.key, exerciseId: item.exerciseId })
+                      : undefined
+                  }
+                  onVideo={() =>
+                    navigation.navigate('FormVideo', {
+                      exerciseId: session?.items[item.key]?.swappedTo?.exerciseId ?? item.exerciseId,
+                      name: session?.items[item.key]?.swappedTo?.name ?? item.name,
+                      cues: item.cues,
+                    })
+                  }
+                />
+              ))
+            ) : null}
           </Card>
         );
       })}
+      <FormError message={loadError} />
     </AppScreen>
   );
 }
 
-function CurrentExercise({ exercise, first, onSwap, onVideo }: { exercise: Exercise; first: boolean; onSwap: () => void; onVideo: () => void }) {
-  const { state, toggleDone, setWeight } = useWorkout();
-  const [focused, setFocused] = useState<number | null>(null);
-  const done = !!state.done[exercise.id];
-  const name = state.swaps[exercise.id] ?? exercise.name;
+/** "Monday" for a YYYY-MM-DD date. */
+function dayLabel(date: string) {
+  return new Date(`${date}T12:00:00Z`).toLocaleDateString('en-US', { weekday: 'long', timeZone: 'UTC' });
+}
 
+function isFinished(session: Session | null, key: string) {
+  const status = session?.items[key]?.status;
+  return status === 'done' || status === 'skipped';
+}
+
+/** Saturday and Sunday (v3): rest, with a bonus mobility session on offer. */
+function RestDay({
+  error,
+  offline,
+  bonusAvailable,
+  onBack,
+  onBonus,
+}: {
+  error: string | null;
+  offline: boolean;
+  bonusAvailable: boolean;
+  onBack: () => void;
+  onBonus: () => void;
+}) {
   return (
-    <View style={[!first && s.divided]}>
-      <View style={s.currentHead}>
-        <Pressable onPress={() => toggleDone(exercise.id)} hitSlop={8} accessibilityRole="checkbox" accessibilityState={{ checked: done }}>
-          <Check checked={done} />
-        </Pressable>
-        <Text style={s.currentName} numberOfLines={1}>
-          {name}
-        </Text>
-        <IconSquare icon={PlayGold} tone="gold" onPress={onVideo} label="Form video" />
-        <IconSquare icon={Swap} onPress={onSwap} label="Swap exercise" />
-      </View>
-      <View style={s.rx}>
-        <Text style={s.rxText}>{exercise.prescription}</Text>
-        {exercise.recommended ? (
-          <Text style={s.rxText}>
-            Rec: <Text style={s.rec}>{exercise.recommended} lb</Text>
-          </Text>
-        ) : null}
-      </View>
-      {exercise.weighted ? (
-        <View style={s.sets}>
-          {Array.from({ length: exercise.sets }, (_, i) => {
-            const value = state.weights[exercise.id]?.[i] ?? '';
-            const isFocused = focused === i;
-            return (
-              <View key={i} style={{ flex: 1 }}>
-                <Text style={s.setLabel}>S{i + 1} (lb)</Text>
-                <View style={[s.setRing, isFocused && { borderColor: 'rgba(212,160,23,0.12)' }]}>
-                  <TextInput
-                    value={value}
-                    onChangeText={(v) => setWeight(exercise.id, i, v)}
-                    onFocus={() => setFocused(i)}
-                    onBlur={() => setFocused(null)}
-                    placeholder="—"
-                    placeholderTextColor={colors.textDim}
-                    keyboardType="decimal-pad"
-                    selectionColor={colors.gold}
-                    style={[s.setInput, isFocused && { borderColor: colors.gold }]}
-                  />
-                </View>
-              </View>
-            );
-          })}
-        </View>
-      ) : null}
-    </View>
+    <AppScreen title="Rest Day" onBack={onBack} bodyStyle={{ gap: 12 }} footer={bonusAvailable ? <PrimaryButton label="Start bonus mobility (30 min)" onPress={onBonus} /> : undefined}>
+      <Card style={{ padding: 18, gap: 8 }}>
+        <Text style={s.restTitle}>No workout today</Text>
+        <Text style={s.restBody}>Recovery is part of training: sleep 8+ hours, hydrate, and keep any sport practice light.</Text>
+        <Text style={s.restBody}>Want to move? The bonus mobility session counts toward your streak without replacing scheduled training.</Text>
+      </Card>
+      {offline ? <Text style={s.restBody}>You’re offline. Connect to load today’s workout.</Text> : null}
+      <FormError message={error} />
+    </AppScreen>
   );
 }
 
-function CompactExercise({ exercise, onOpen }: { exercise: Exercise; onOpen: () => void }) {
-  const { state, toggleDone } = useWorkout();
-  const done = !!state.done[exercise.id];
-  return (
-    <View style={[s.divided, s.compact]}>
-      <Pressable onPress={() => toggleDone(exercise.id)} hitSlop={8} accessibilityRole="checkbox" accessibilityState={{ checked: done }}>
-        <Check checked={done} />
-      </Pressable>
-      <Pressable style={s.compactBody} onPress={onOpen}>
-        <Text style={[s.compactName, done && s.struck]} numberOfLines={1}>
-          {state.swaps[exercise.id] ?? exercise.name}
-        </Text>
-        <Text style={s.compactRx}>{exercise.prescription}</Text>
-        <ChevronRightSm width={14} height={14} />
-      </Pressable>
-    </View>
-  );
-}
-
-function Check({ checked }: { checked: boolean }) {
-  return checked ? (
-    <LinearGradient {...goldDiagonal} style={[s.check, { borderColor: colors.gold }]}>
-      <CheckSm width={14} height={14} />
-    </LinearGradient>
-  ) : (
-    <View style={s.check} />
-  );
-}
-
-/** Phase tabs; phases past the unlocked one show a lock and can't be selected. */
-function PhaseSelector({ value, daysCompleted, onChange }: { value: Phase; daysCompleted: number; onChange: (p: Phase) => void }) {
-  const unlocked = unlockedPhaseIndex(daysCompleted);
-  return (
-    <View style={s.phaseWrap}>
-      {PHASES.map((p, i) => {
-        const locked = i > unlocked;
-        if (p.id === value) {
-          return (
-            <LinearGradient key={p.id} {...goldDiagonal} style={s.phaseOpt}>
-              <Text style={[s.phaseText, s.phaseTextOn]}>{p.label}</Text>
-            </LinearGradient>
-          );
-        }
-        return (
-          <Pressable
-            key={p.id}
-            disabled={locked}
-            onPress={() => onChange(p.id)}
-            style={s.phaseOpt}
-            accessibilityState={{ disabled: locked }}
-            accessibilityLabel={locked ? `${p.label}, locked` : p.label}
-          >
-            {locked ? <LockSm width={12} height={12} /> : null}
-            <Text style={[s.phaseText, locked && { color: colors.textFaint }]}>{p.label}</Text>
-          </Pressable>
-        );
-      })}
-    </View>
-  );
-}
-
-/** Day X of 60 for the selected phase, and how long until the next phase unlocks. */
-function PhaseProgress({ phase, daysCompleted }: { phase: Phase; daysCompleted: number }) {
-  const done = phaseDaysDone(phase, daysCompleted);
-  const index = PHASES.findIndex((p) => p.id === phase);
-  const next = PHASES[index + 1];
-  const complete = done >= PHASE_DAYS;
-  const day = complete ? PHASE_DAYS : done + 1;
-  const note = complete
-    ? next
-      ? `${next.label} unlocked`
-      : 'Phase complete'
-    : next
-      ? `${PHASE_DAYS - done} days to unlock ${next.label}`
-      : `${PHASE_DAYS - done} days left`;
-
-  return (
-    <View style={s.phaseCard}>
-      <View style={s.progressHead}>
-        <Text style={s.progressDay}>
-          {phaseLabel(phase)} · Day {day}
-          <Text style={s.progressOf}> / {PHASE_DAYS}</Text>
-        </Text>
-        <Text style={[s.progressNote, complete && { color: colors.success }]}>{note}</Text>
-      </View>
-      <View style={s.progressTrack}>
-        <LinearGradient {...goldHorizontal} style={[s.progressFill, { width: `${(done / PHASE_DAYS) * 100}%` }]} />
-      </View>
-    </View>
-  );
-}
-
-function ElapsedTimer({ startedAt }: { startedAt: number | null }) {
-  const [now, setNow] = useState(Date.now());
+/** Time trained so far; the break before continuing a finished workout isn't counted. */
+function ElapsedTimer({ startedAt, breakMs = 0 }: { startedAt: string; breakMs?: number }) {
+  const [now, setNow] = useState(() => Date.now());
   useEffect(() => {
     const t = setInterval(() => setNow(Date.now()), 1000);
     return () => clearInterval(t);
   }, []);
-  const secs = startedAt ? Math.max(0, Math.floor((now - startedAt) / 1000)) : 0;
-  const label = `${Math.floor(secs / 60)}:${String(secs % 60).padStart(2, '0')}`;
+  const secs = Math.max(0, Math.floor((now - Date.parse(startedAt) - breakMs) / 1000));
+  const label = secs >= 3600 ? `${Math.floor(secs / 3600)}:${String(Math.floor((secs % 3600) / 60)).padStart(2, '0')}h` : `${Math.floor(secs / 60)}:${String(secs % 60).padStart(2, '0')}`;
   return (
     <View style={s.timer}>
       <Timer width={16} height={16} />
@@ -309,27 +517,21 @@ function ElapsedTimer({ startedAt }: { startedAt: number | null }) {
   );
 }
 
-function firstIncomplete(sections: Section[], done: Record<string, boolean>) {
-  return sections.find((s) => s.exercises.some((e) => !done[e.id]));
-}
-
-function firstPending(section: Section | undefined, done: Record<string, boolean>) {
-  return section?.exercises.find((e) => !done[e.id])?.id ?? section?.exercises[0]?.id;
-}
-
 const s = StyleSheet.create({
-  phaseWrap: {
+  notice: {
     flexDirection: 'row',
-    gap: 4,
-    padding: 3,
+    alignItems: 'center',
+    gap: 8,
+    paddingHorizontal: 12,
+    paddingVertical: 8,
+    borderRadius: radii.md,
     backgroundColor: colors.surface,
     borderWidth: 1,
     borderColor: colors.divider,
-    borderRadius: radii.input,
   },
-  phaseOpt: { flex: 1, height: 32, borderRadius: 10, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 4 },
-  phaseText: { fontFamily: fonts.semibold, fontSize: 13, color: colors.textMuted },
-  phaseTextOn: { fontFamily: fonts.extrabold, color: colors.bg },
+  noticeText: { flex: 1, fontFamily: fonts.regular, fontSize: 13, color: colors.textSoft },
+  offline: { paddingHorizontal: 12, paddingVertical: 8, borderRadius: radii.md, backgroundColor: 'rgba(240,140,46,0.1)', borderWidth: 1, borderColor: 'rgba(240,140,46,0.35)' },
+  offlineText: { fontFamily: fonts.regular, fontSize: 13, color: colors.textWarm },
   phaseCard: {
     paddingHorizontal: 14,
     paddingVertical: 12,
@@ -338,65 +540,21 @@ const s = StyleSheet.create({
     borderColor: colors.divider,
     borderRadius: radii.card,
   },
-  progressHead: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingBottom: 8 },
-  progressDay: { fontFamily: fonts.extrabold, fontSize: 14, color: colors.text },
-  progressOf: { fontFamily: fonts.semibold, color: colors.textDim },
-  progressNote: { fontFamily: fonts.regular, fontSize: 12, color: colors.textCaption },
-  progressTrack: { height: 8, borderRadius: 4, backgroundColor: colors.divider, overflow: 'hidden' },
-  progressFill: { height: 8, borderRadius: 4 },
+  phaseTitle: { fontFamily: fonts.extrabold, fontSize: 14, color: colors.text },
+  phaseWeek: { fontFamily: fonts.semibold, color: colors.textDim },
+  phaseNote: { fontFamily: fonts.regular, fontSize: 12, color: colors.textCaption, paddingTop: 4 },
   timer: { flexDirection: 'row', alignItems: 'center', gap: 5 },
   timerText: { fontFamily: fonts.extrabold, fontSize: 15, color: colors.gold, fontVariant: ['tabular-nums'] },
-
-  banner: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: 14, paddingVertical: 12 },
-  bannerText: { flex: 1, fontFamily: fonts.regular, fontSize: 14, color: colors.gold },
-
   armRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
   armLeft: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   armText: { fontFamily: fonts.regular, fontSize: 14, color: colors.textSoft },
-
   section: { paddingHorizontal: 16, paddingVertical: 12 },
   sectionHead: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
-  sectionTitle: { fontFamily: fonts.extrabold, fontSize: 16, color: colors.text },
+  sectionTitle: { flex: 1, fontFamily: fonts.extrabold, fontSize: 16, color: colors.text },
   sectionCount: { fontFamily: fonts.semibold, color: colors.textDim },
   progress: { flexDirection: 'row', alignItems: 'center', gap: 6 },
   progressText: { fontFamily: fonts.regular, fontSize: 13, color: colors.textCaption },
-
-  divided: { borderTopWidth: 1, borderTopColor: colors.divider, marginTop: 14 },
-  currentHead: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingTop: 14 },
-  currentName: { flex: 1, fontFamily: fonts.bold, fontSize: 16, color: colors.text },
-  rx: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', paddingLeft: 36, paddingTop: 10 },
-  rxText: { fontFamily: fonts.regular, fontSize: 13, color: colors.textMuted },
-  rec: { fontFamily: fonts.extrabold, fontSize: 15, color: colors.gold },
-  sets: { flexDirection: 'row', gap: 8, paddingLeft: 36, paddingTop: 10 },
-  setLabel: { fontFamily: fonts.bold, fontSize: 11, color: colors.textCaption, paddingBottom: 6 },
-  // 4px focus ring: shadow-[0_0_0_4px_rgba(212,160,23,0.12)]
-  setRing: { margin: -4, borderWidth: 4, borderColor: 'transparent', borderRadius: 16 },
-  setInput: {
-    height: 44,
-    borderRadius: radii.md,
-    backgroundColor: colors.input,
-    borderWidth: 1,
-    borderColor: colors.border,
-    textAlign: 'center',
-    fontFamily: fonts.regular,
-    fontSize: 15,
-    color: colors.text,
-    padding: 0,
-  },
-
-  compact: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingTop: 12 },
-  compactBody: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: 4 },
-  compactName: { flex: 1, fontFamily: fonts.regular, fontSize: 15, color: colors.text },
-  struck: { color: colors.textHint, textDecorationLine: 'line-through' },
-  compactRx: { fontFamily: fonts.regular, fontSize: 13, color: colors.textHint },
-
-  check: {
-    width: 24,
-    height: 24,
-    borderRadius: 7,
-    borderWidth: 2,
-    borderColor: colors.borderStrong,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
+  lockedText: { fontFamily: fonts.regular, fontSize: 13, color: colors.textMuted, paddingTop: 12 },
+  restTitle: { fontFamily: fonts.extrabold, fontSize: 18, color: colors.text },
+  restBody: { fontFamily: fonts.regular, fontSize: 14, lineHeight: 20, color: colors.textMuted },
 });

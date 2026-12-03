@@ -1,0 +1,87 @@
+# Milestone 3 · Progress and sport metrics (docs/qa-m3.md PR1–PR13, MET1–MET6).
+# Use an account with finished workouts (the run that wrote this seeded two Fridays:
+# Trap Bar Deadlift 95/100 then 105/110).
+#   maestro test -e EMAIL=qa.sim.m3b@example.com .maestro/m3-progress.yaml
+appId: host.exp.Exponent
+---
+- runFlow: login.yaml
+# HOME3: the PR card on Home.
+- scrollUntilVisible:
+    element: 'PR Board'
+- extendedWaitUntil:
+    visible: '.*Trap Bar Deadlift.*'
+    timeout: 15000
+- takeScreenshot: home3-pr-card
+# Progress tab (the tab bar's last item).
+- tapOn:
+    point: '90%,94%'
+- extendedWaitUntil:
+    visible: 'Rankings coming soon'
+    timeout: 20000
+# PR1, PR2, PR3, PR6.
+- assertVisible: '.*[0-9]+ of 50 athletes.*'
+- assertVisible: '.*Trap Bar Deadlift.*'
+- assertVisible: '.*prev 100 lb.*'
+- assertVisible: 'Ranking locked'
+- assertNotVisible: '.*Back Squat.*3RM.*'
+- takeScreenshot: pr-board
+# PR7, PR9: Stats.
+- tapOn: 'Stats'
+- extendedWaitUntil:
+    visible: 'Consistency'
+    timeout: 10000
+- takeScreenshot: stats-month
+- tapOn: 'Week'
+- assertVisible: '.*1 of 1 training days completed.*'
+- assertVisible: '.*Current streak.*'
+- takeScreenshot: stats-week
+# PR10: History.
+- tapOn: 'History'
+- extendedWaitUntil:
+    visible: 'Workouts per week'
+    timeout: 10000
+- assertVisible: 'Monthly PR trend'
+- scrollUntilVisible:
+    element: 'Recent sessions'
+- assertVisible: '.*Lower Body B.*'
+- takeScreenshot: history
+# MET1, MET3–MET6: Sport metrics.
+- scrollUntilVisible:
+    element: 'Sport Metrics'
+    direction: UP
+- tapOn: 'Sport Metrics'
+- extendedWaitUntil:
+    visible: '.*Bat speed.*'
+    timeout: 10000
+- assertVisible: '.*Pop time.*'
+- assertNotVisible: '.*Vertical jump.*'
+- takeScreenshot: met1-list
+# MET3: Exit velocity 72 (the sheet opens on the row's metric, value box focused).
+- tapOn: '.*Exit velocity.*'
+- waitForAnimationToEnd:
+    timeout: 5000
+- inputText: '72'
+- takeScreenshot: met-sheet
+# Close the number pad (no Enter key), then Save.
+- tapOn:
+    point: '12%,22%'
+- waitForAnimationToEnd:
+    timeout: 3000
+- scrollUntilVisible:
+    element: 'Save'
+- tapOn: 'Save'
+- extendedWaitUntil:
+    visible: '.*Exit velocity.*72 mph.*'
+    timeout: 10000
+# MET5: the insight from 68 (Nov 20) to 72.
+- assertVisible: '.*Exit velocity is up.*4 mph since Nov 20.*'
+- takeScreenshot: met5-insight
+# MET6: the row lists past entries; delete asks first.
+- tapOn: '.*Exit velocity.*72 mph.*'
+- waitForAnimationToEnd:
+    timeout: 5000
+- tapOn:
+    point: '12%,22%'
+- scrollUntilVisible:
+    element: 'Your exit velocity entries'
+- takeScreenshot: met6-entries

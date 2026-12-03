@@ -1,0 +1,29 @@
+appId: host.exp.Exponent
+---
+# HOME4: back on Home → the PR card picks up the new workout's record.
+- tapOn:
+    point: '10%,94%'
+- swipe:
+    start: '50%,75%'
+    end: '50%,25%'
+    duration: 500
+- extendedWaitUntil:
+    visible: 'Front Squat best'
+    timeout: 15000
+- takeScreenshot: home4-new-pr
+# PR12: opening Progress refreshes it.
+- tapOn:
+    point: '90%,94%'
+- tapOn: 'Stats'
+- tapOn: 'Week'
+- extendedWaitUntil:
+    visible: '.*4 of 5 training days completed.*'
+    timeout: 15000
+- assertVisible: '80%'
+- tapOn: 'History'
+- scrollUntilVisible:
+    element: 'See all'
+- tapOn: 'See all'
+- scrollUntilVisible:
+    element: '.*Mon, Nov 30.*'
+- takeScreenshot: pr12-refreshed

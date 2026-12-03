@@ -1,0 +1,48 @@
+# Milestone 3 · SK16: change sport in Edit Profile, then Skills shows the new sport's plans.
+#   maestro test -e EMAIL=qa.sim.m3d@example.com .maestro/m3-change-sport.yaml
+appId: host.exp.Exponent
+---
+- runFlow: login.yaml
+- tapOn: 'Settings'
+- tapOn: '.*Edit profile.*'
+- extendedWaitUntil:
+    visible: 'Change sport'
+    timeout: 10000
+- tapOn: 'Change sport'
+- extendedWaitUntil:
+    visible: 'Which sport are you training for?'
+    timeout: 10000
+- tapOn: '.*Soccer.*'
+- tapOn: 'Continue'
+- extendedWaitUntil:
+    visible: 'Your Soccer position'
+    timeout: 10000
+- tapOn: 'GK'
+- tapOn: 'Change to Soccer'
+- extendedWaitUntil:
+    visible: 'Edit profile'
+    timeout: 15000
+- assertVisible: '.*Soccer.*'
+- takeScreenshot: sk16-profile
+# Back to the tabs (Edit profile → Settings → Home).
+- tapOn:
+    point: '8%,10%'
+- waitForAnimationToEnd:
+    timeout: 3000
+- tapOn:
+    point: '8%,10%'
+- waitForAnimationToEnd:
+    timeout: 3000
+# Skills now lists Soccer plans, GK first.
+- tapOn:
+    point: '50%,94%'
+- extendedWaitUntil:
+    visible: 'Skills practice plans'
+    timeout: 20000
+- tapOn: 'Skills practice plans'
+- extendedWaitUntil:
+    visible: '.*For Soccer · GK.*'
+    timeout: 20000
+- assertVisible: '.*Handling & Shot Stopping.*'
+- assertNotVisible: '.*Windmill.*'
+- takeScreenshot: sk16-skills

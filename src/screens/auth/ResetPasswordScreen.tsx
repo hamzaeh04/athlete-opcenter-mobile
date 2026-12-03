@@ -4,7 +4,10 @@ import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 
 import type { RootStackParamList } from '../../navigation/types';
 import { colors, fonts } from '../../theme';
-import { Card, NavHeader, OutlineButton, PrimaryButton, RuleRow, Screen, Spacer, TextField, styles as ui } from '../../components/ui';
+import { Card, FormError, NavHeader, OutlineButton, PrimaryButton, RuleRow, Screen, Spacer, TextField, styles as ui } from '../../components/ui';
+import { api } from '../../api/endpoints';
+import { ApiError } from '../../api/client';
+import { errorMessage } from '../../state/session';
 import { passwordRules } from './passwordRules';
 import { Lock, type IconComponent, CheckGreen, ClockRed } from '../../assets/icons';
 
@@ -13,9 +16,32 @@ type Props = NativeStackScreenProps<RootStackParamList, 'ResetPassword'>;
 export default function ResetPasswordScreen({ navigation, route }: Props) {
   const [password, setPassword] = useState('');
   const [confirm, setConfirm] = useState('');
-  const [status, setStatus] = useState<'idle' | 'success' | 'expired'>(route.params?.expired ? 'expired' : 'idle');
+  // Opened from the reset email (athleteopcenter://reset-password?token=…).
+  const token = route.params?.token;
+  const [status, setStatus] = useState<'idle' | 'success' | 'expired'>(route.params?.expired || !token ? 'expired' : 'idle');
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
   const rules = passwordRules(password);
-  const toLogin = () => navigation.navigate('Login');
+  const toLogin = () => navigation.reset({ index: 0, routes: [{ name: 'Login' }] });
+
+  const save = async () => {
+    if (!token) return;
+    if (password !== confirm) {
+      setError('The passwords do not match.');
+      return;
+    }
+    setBusy(true);
+    setError(null);
+    try {
+      await api.resetPassword(token, password);
+      setStatus('success');
+    } catch (e) {
+      if (e instanceof ApiError && e.errorCode === 'reset_link_invalid') setStatus('expired');
+      else setError(errorMessage(e));
+    } finally {
+      setBusy(false);
+    }
+  };
 
   return (
     <Screen header={<NavHeader title="New password" variant="close" onBack={toLogin} />}>
@@ -46,7 +72,13 @@ export default function ResetPasswordScreen({ navigation, route }: Props) {
         autoComplete="new-password"
         gap={20}
       />
-      <PrimaryButton label="Save new password" onPress={() => setStatus('success')} />
+      <FormError message={error} />
+      <PrimaryButton
+        label={busy ? 'Saving…' : 'Save new password'}
+        loading={busy}
+        disabled={busy || status !== 'idle' || !rules.length || !rules.mix || !confirm}
+        onPress={save}
+      />
 
       {status === 'success' ? (
         <>

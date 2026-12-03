@@ -1,4 +1,9 @@
-import { createContext, ReactNode, useContext, useMemo, useState } from 'react';
+import { createContext, ReactNode, useContext, useMemo } from 'react';
+
+import { api } from '../api/endpoints';
+import type { ApiEvent, ApiEventInput, ApiReminder } from '../api/m3Types';
+import { useSyncedList } from '../sync/syncedList';
+import { useSession } from './session';
 
 import { colors } from '../theme';
 import type { SportId } from './onboarding';
@@ -24,8 +29,10 @@ export type CalendarEvent = {
   end: string;
   reminder: (typeof REMINDERS)[number];
   notes?: string;
-  /** Set for sessions generated from a Skills practice plan. */
+  /** Set for sessions generated from a Skills practice plan (its template id). */
   planId?: string;
+  /** A plan session the athlete changed: kept when the plan changes. */
+  edited?: boolean;
 };
 
 export function dateKey(d: Date) {
@@ -41,80 +48,86 @@ export function formatTime(d: Date) {
   return d.toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' });
 }
 
-/** Sample month mirroring the Figma calendar, anchored on the current month so it looks live. */
-function seed(): CalendarEvent[] {
-  const now = new Date();
-  const y = now.getFullYear();
-  const m = now.getMonth();
-  const day = (d: number) => dateKey(new Date(y, m, d));
-  const today = now.getDate();
-  const pattern: [number, EventType, string][] = [
-    [1, 'skill', 'Pitcher Velocity Builder · Day 1'],
-    [3, 'game', 'Game vs Hawks'],
-    [6, 'practice', 'Team practice'],
-    [8, 'practice', 'Team practice'],
-    [10, 'tournament', 'Fall Classic'],
-    [13, 'practice', 'Team practice'],
-    [15, 'practice', 'Team practice'],
-    [17, 'game', 'Game vs Tigers'],
-    [20, 'skill', 'Pitcher Velocity Builder · Day 4'],
-    [22, 'practice', 'Team practice'],
-    [24, 'game', 'Game vs Eagles'],
-    [27, 'practice', 'Team practice'],
-    [29, 'practice', 'Team practice'],
-    [31, 'tournament', 'Season Finale'],
-  ];
-  const lastDay = new Date(y, m + 1, 0).getDate();
-  const events: CalendarEvent[] = pattern
-    .filter(([d]) => d <= lastDay && d !== today)
-    .map(([d, type, title], i) => ({
-      id: `seed-${i}`,
-      type,
-      title,
-      sport: 'baseball',
-      date: day(d),
-      start: type === 'game' ? '6:00 PM' : '4:00 PM',
-      end: type === 'game' ? '8:30 PM' : '6:00 PM',
-      reminder: '1 hour before',
-      planId: type === 'skill' ? 'velocity' : undefined,
-    }));
-  events.push(
-    { id: 'today-1', type: 'practice', title: 'Team practice', sport: 'baseball', date: day(today), start: '4:00 PM', end: '6:00 PM', reminder: '1 hour before' },
-    {
-      id: 'today-2',
-      type: 'skill',
-      title: 'Pitcher Velocity Builder · Day 3',
-      sport: 'baseball',
-      date: day(today),
-      start: '6:30 PM',
-      end: '7:15 PM',
-      reminder: 'None',
-      planId: 'velocity',
-    },
-  );
-  return events;
+const REMINDER_TO_API: Record<CalendarEvent['reminder'], ApiReminder> = {
+  None: 'none',
+  '15 min before': '15m',
+  '30 min before': '30m',
+  '1 hour before': '1h',
+  '1 day before': '1d',
+};
+const REMINDER_FROM_API = Object.fromEntries(Object.entries(REMINDER_TO_API).map(([label, id]) => [id, label])) as Record<
+  ApiReminder,
+  CalendarEvent['reminder']
+>;
+
+/** "4:00 PM" → "16:00" (the API's 24-hour time). */
+export function to24(label: string): string {
+  const m = label.match(/(\d+):(\d+)\s*(AM|PM)/i);
+  if (!m) return '00:00';
+  const h = (Number(m[1]) % 12) + (m[3].toUpperCase() === 'PM' ? 12 : 0);
+  return `${String(h).padStart(2, '0')}:${m[2]}`;
 }
+/** "16:00" → "4:00 PM". */
+export function to12(time: string): string {
+  const [h, m] = time.split(':').map(Number);
+  return `${h % 12 || 12}:${String(m).padStart(2, '0')} ${h < 12 ? 'AM' : 'PM'}`;
+}
+
+const fromApi = (e: ApiEvent): CalendarEvent => ({
+  id: e.id,
+  type: e.type,
+  title: e.title,
+  sport: e.sport,
+  date: e.date,
+  start: to12(e.start),
+  end: to12(e.end),
+  reminder: REMINDER_FROM_API[e.reminder] ?? 'None',
+  notes: e.notes ?? undefined,
+  planId: e.planId ?? undefined,
+  edited: e.edited,
+});
+const toApi = (e: CalendarEvent): ApiEventInput => ({
+  type: e.type,
+  title: e.title,
+  sport: e.sport,
+  date: e.date,
+  start: to24(e.start),
+  end: to24(e.end),
+  reminder: REMINDER_TO_API[e.reminder] ?? 'none',
+  notes: e.notes ?? null,
+});
+
+const byDateAndTime = (a: CalendarEvent, b: CalendarEvent) => a.date.localeCompare(b.date) || sortByStart(a, b);
 
 type Ctx = {
   events: CalendarEvent[];
+  /** The first load hasn't finished (nothing on the phone yet). */
+  loading: boolean;
+  /** Changes waiting for a connection. */
+  pending: number;
   upsert: (e: CalendarEvent) => void;
   remove: (id: string) => void;
-  addMany: (es: CalendarEvent[]) => void;
+  /** Reloads from the server (e.g. after a Skills plan added sessions). */
+  refresh: () => Promise<void>;
 };
 
 const CalendarContext = createContext<Ctx | null>(null);
 
+/** The athlete's own calendar: saved to their account, usable offline. */
 export function CalendarProvider({ children }: { children: ReactNode }) {
-  const [events, setEvents] = useState(seed);
-  const value = useMemo<Ctx>(
-    () => ({
-      events,
-      upsert: (e) => setEvents((list) => (list.some((x) => x.id === e.id) ? list.map((x) => (x.id === e.id ? e : x)) : [...list, e])),
-      remove: (id) => setEvents((list) => list.filter((x) => x.id !== id)),
-      addMany: (es) => setEvents((list) => [...list, ...es]),
-    }),
-    [events],
-  );
+  const { me, status } = useSession();
+  const ready = status === 'signedIn' && !!me?.profile && me.profile.onboarding.nextStep === null && !!me.user.emailVerified;
+  const list = useSyncedList<CalendarEvent>({
+    name: 'calendar',
+    userId: me?.user.id ?? null,
+    ready,
+    fetchAll: async () => (await api.calendarEvents()).map(fromApi),
+    put: (e) => api.putEvent(e.id, toApi(e)),
+    remove: (id) => api.deleteEvent(id),
+    sort: byDateAndTime,
+  });
+  const { items, loading, pending, upsert, remove, refresh } = list;
+  const value = useMemo<Ctx>(() => ({ events: items, loading, pending, upsert, remove, refresh }), [items, loading, pending, upsert, remove, refresh]);
   return <CalendarContext.Provider value={value}>{children}</CalendarContext.Provider>;
 }
 

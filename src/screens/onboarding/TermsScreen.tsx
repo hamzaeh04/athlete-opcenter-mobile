@@ -1,12 +1,15 @@
 import { Linking, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
+import { useStepBack } from './useStepBack';
 
 import type { RootStackParamList } from '../../navigation/types';
 import { colors, fonts, radii } from '../../theme';
-import { PrimaryButton } from '../../components/ui';
+import { FormError, PrimaryButton } from '../../components/ui';
 import { Badge, GoldCheck, StepScreen, StepTitle, onboardingStyles } from '../../components/onboarding';
 import { useOnboarding } from '../../state/onboarding';
+import { useSession } from '../../state/session';
+import { useSubmit } from '../../state/useSubmit';
 import { ExternalLink } from '../../assets/icons';
 
 type Props = NativeStackScreenProps<RootStackParamList, 'Terms'>;
@@ -32,14 +35,29 @@ const SECTIONS = [
 ];
 
 export default function TermsScreen({ navigation }: Props) {
+  const back = useStepBack('Terms');
   const { state, update } = useOnboarding();
   const canContinue = state.acceptedTerms && state.acceptedPrivacy;
+  const session = useSession();
+  const { busy, error, submit } = useSubmit();
+
+  // Records which versions of the documents the athlete accepted, and when.
+  const accept = () =>
+    submit(async () => {
+      await session.acceptConsents();
+      navigation.navigate('SportSelect');
+    });
 
   return (
     <StepScreen
       step={2}
-      onBack={navigation.goBack}
-      footer={<PrimaryButton label="Accept & continue" disabled={!canContinue} onPress={() => navigation.navigate('SportSelect')} />}
+      onBack={back}
+      footer={
+        <>
+          <FormError message={error} />
+          <PrimaryButton label={busy ? 'Saving…' : 'Accept & continue'} loading={busy} disabled={!canContinue || busy} onPress={accept} />
+        </>
+      }
     >
       <StepTitle title="Before you start" subtitle="Please review and accept to continue." gap={18} />
 

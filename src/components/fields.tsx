@@ -10,9 +10,10 @@ export function FieldLabel({ children }: { children: string }) {
   return <Text style={s.label}>{children}</Text>;
 }
 
-function Shell({ icon: Icon, children, trailing, height }: { icon: IconComponent; children: ReactNode; trailing?: ReactNode; height: number }) {
+function Shell({ icon: Icon, children, trailing, height, grow = false }: { icon: IconComponent; children: ReactNode; trailing?: ReactNode; height: number; grow?: boolean }) {
   return (
-    <View style={[s.field, { height }]}>
+    // A multi-line field grows with its text (from the usual height), icon at the top.
+    <View style={[s.field, grow ? { minHeight: height, alignItems: 'flex-start', paddingVertical: 13 } : { height }]}>
       <Icon width={18} height={18} />
       <View style={{ flex: 1 }}>{children}</View>
       {trailing}
@@ -31,8 +32,14 @@ export function InputField({
   return (
     <View style={[{ paddingTop: 12 }, style]}>
       <FieldLabel>{label}</FieldLabel>
-      <Shell icon={icon} height={height}>
-        <TextInput {...input} placeholderTextColor={colors.textDim} selectionColor={colors.gold} style={s.input} />
+      <Shell icon={icon} height={height} grow={!!input.multiline}>
+        <TextInput
+          {...input}
+          placeholderTextColor={colors.textDim}
+          selectionColor={colors.gold}
+          style={[s.input, input.multiline && s.multiline]}
+          textAlignVertical={input.multiline ? 'top' : undefined}
+        />
       </Shell>
     </View>
   );
@@ -140,6 +147,8 @@ const s = StyleSheet.create({
     paddingHorizontal: 16,
   },
   input: { fontFamily: fonts.regular, fontSize: 16, color: colors.text, padding: 0 },
+  /** Up to about 7 lines, then it scrolls. */
+  multiline: { lineHeight: 22, maxHeight: 154 },
   value: { fontFamily: fonts.regular, fontSize: 16, color: colors.text },
   menu: { marginTop: 6, borderRadius: radii.input, backgroundColor: colors.input, borderWidth: 1, borderColor: colors.border, overflow: 'hidden' },
   option: { paddingHorizontal: 16, paddingVertical: 12 },

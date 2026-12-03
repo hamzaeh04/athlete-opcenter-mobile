@@ -1,109 +1,124 @@
+import { ActivityIndicator, Pressable, RefreshControl, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useState } from 'react';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
-import { LinearGradient } from 'expo-linear-gradient';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 
 import type { RootStackParamList } from '../../navigation/types';
-import { colors, fonts, goldDiagonal } from '../../theme';
+import { colors, fonts } from '../../theme';
 import { AppScreen, Card, GlowCard, LinkText } from '../../components/app';
 import { IconTile } from '../../components/onboarding';
-import { SPORTS, SportId, useOnboarding } from '../../state/onboarding';
-import { TEMPLATES, useSkills } from '../../state/skills';
-import { ArmCareXs, ChevronRightMd, ChipBaseball15, ChipSoccer15, SportSoftballSm, TargetTile } from '../../assets/icons';
-import type { IconComponent } from '../../assets/icons';
+import { FormError } from '../../components/ui';
+import { SPORTS, SportId } from '../../state/onboarding';
+import { SkillTemplate, useSkills } from '../../state/skills';
+import { ArmCareXs, ChevronRightMd, TargetTile } from '../../assets/icons';
 
 type Props = NativeStackScreenProps<RootStackParamList, 'Skills'>;
 
-const SPORT_ICON: Record<SportId, IconComponent> = { baseball: ChipBaseball15, softball: SportSoftballSm, soccer: ChipSoccer15 };
-const DEFAULT_POSITION: Record<SportId, string> = { baseball: 'Pitcher', softball: 'Pitcher', soccer: 'Midfielder' };
+const DAY_NAMES = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+
+/** "16:30" → "4:30 PM". */
+const clock = (time: string) => {
+  const [h, m] = time.split(':').map(Number);
+  return `${h % 12 || 12}:${String(m).padStart(2, '0')} ${h < 12 ? 'AM' : 'PM'}`;
+};
 
 export default function SkillsScreen({ navigation }: Props) {
-  const { state: profile } = useOnboarding();
-  const { active } = useSkills();
-  const sports: SportId[] = profile.sports.length ? profile.sports : ['baseball', 'soccer'];
-  const [sport, setSport] = useState<SportId>(sports[0]);
-  const position = (id: SportId) => profile.positions[id] ?? DEFAULT_POSITION[id];
+  const { overview, loading, error, refresh } = useSkills();
+  const [refreshing, setRefreshing] = useState(false);
+  const sport = overview?.sport as SportId | null | undefined;
+  const position = overview?.position ?? null;
+  const templates = overview?.templates ?? [];
+  const mine = templates.filter((t) => t.position === position);
+  const others = templates.filter((t) => t.position !== position);
+  const plan = overview?.plan ?? null;
 
-  const key = `${sport === 'softball' ? 'baseball' : sport}:${position(sport)}`;
-  const templates = TEMPLATES.filter((t) => t.for === key);
-  const shown = templates.length ? templates : TEMPLATES.filter((t) => t.for.startsWith(sport === 'soccer' ? 'soccer' : 'baseball'));
-  const activeTemplate = TEMPLATES.find((t) => t.id === active?.templateId);
-  const progress = active && activeTemplate ? active.week / activeTemplate.weeks : 0;
+  const card = (t: SkillTemplate) => (
+    <Pressable key={t.id} onPress={() => navigation.navigate('PracticePlan', { templateId: t.id })}>
+      <Card style={s.plan}>
+        <IconTile size={44} radius={12}>
+          <TargetTile width={22} height={22} />
+        </IconTile>
+        <View style={{ flex: 1 }}>
+          <View style={s.planHead}>
+            <Text style={s.planName} numberOfLines={1}>
+              {t.name}
+            </Text>
+            <ChevronRightMd width={18} height={18} />
+          </View>
+          <Text style={s.planFocus}>{t.focus}</Text>
+          <Text style={s.planMeta}>
+            {t.drills.length} drills · {t.daysPerWeek} days / week · {t.weeks} weeks · {t.minutes} min
+            {t.position !== position ? ` · ${t.position}` : ''}
+          </Text>
+          {t.armCare ? (
+            <View style={s.armTag}>
+              <ArmCareXs width={12} height={12} />
+              <Text style={s.armTagText}>Arm care linked</Text>
+            </View>
+          ) : null}
+        </View>
+      </Card>
+    </Pressable>
+  );
 
   return (
-    <AppScreen title="Skills" onBack={navigation.goBack} bodyStyle={{ paddingHorizontal: 24, paddingTop: 20 }}>
-      <Text style={s.h1}>Practice plans</Text>
-      <Text style={s.lead}>Templates for your sport and position.</Text>
+    <AppScreen title="Skills" onBack={navigation.goBack} scroll={false} bodyStyle={{ paddingHorizontal: 0, paddingTop: 0, paddingBottom: 0 }}>
+      <ScrollView
+        contentContainerStyle={{ paddingHorizontal: 24, paddingTop: 20, paddingBottom: 32 }}
+        showsVerticalScrollIndicator={false}
+        refreshControl={
+          <RefreshControl
+            refreshing={refreshing}
+            onRefresh={() => {
+              setRefreshing(true);
+              refresh().finally(() => setRefreshing(false));
+            }}
+            tintColor={colors.gold}
+          />
+        }
+      >
+        <Text style={s.h1}>Practice plans</Text>
+        <Text style={s.lead}>
+          {sport ? `For ${SPORTS[sport]?.name ?? sport}${position ? ` · ${position}` : ''}. ` : ''}Pick a plan and its sessions go on your calendar, where
+          you can move or delete any of them.
+        </Text>
 
-      <View style={s.chips}>
-        {sports.map((id) => {
-          const on = id === sport;
-          const Icon = SPORT_ICON[id];
-          const inner = (
-            <>
-              <Icon width={15} height={15} tintColor={on ? colors.bg : colors.textSoft} />
-              <Text style={[s.chipText, on && { fontFamily: fonts.extrabold, color: colors.bg }]}>
-                {SPORTS[id].name} · {position(id)}
-              </Text>
-            </>
-          );
-          return on ? (
-            <LinearGradient key={id} {...goldDiagonal} style={[s.chip, { borderColor: colors.gold }]}>
-              {inner}
-            </LinearGradient>
-          ) : (
-            <Pressable key={id} style={s.chip} onPress={() => setSport(id)}>
-              {inner}
-            </Pressable>
-          );
-        })}
-      </View>
-
-      {shown.map((t) => (
-        <Pressable key={t.id} onPress={() => navigation.navigate('PracticePlan', { templateId: t.id })}>
-          <Card style={s.plan}>
-            <IconTile size={44} radius={12}>
-              <TargetTile width={22} height={22} />
-            </IconTile>
-            <View style={{ flex: 1 }}>
+        {plan ? (
+          <>
+            <Text style={s.section}>Active plan</Text>
+            <GlowCard style={{ padding: 16, marginBottom: 12 }}>
               <View style={s.planHead}>
-                <Text style={s.planName} numberOfLines={1}>
-                  {t.name}
-                </Text>
-                <ChevronRightMd width={18} height={18} />
+                <Text style={s.activeName}>{plan.name}</Text>
+                <LinkText onPress={() => navigation.navigate('PracticePlan', { templateId: plan.templateId })}>Edit</LinkText>
               </View>
-              <Text style={s.planMeta}>
-                {t.drills} drills · {t.daysPerWeek} days / week · {t.weeks} weeks
+              <Text style={s.activeMeta}>
+                {plan.week === 0
+                  ? `Starts ${plan.startDate}`
+                  : plan.week > plan.weeks
+                    ? 'Finished · pick a new plan to keep going'
+                    : `Week ${plan.week} of ${plan.weeks}`}
+                {' · '}
+                {plan.days
+                  .slice()
+                  .sort()
+                  .map((d) => DAY_NAMES[d])
+                  .join(', ')}{' '}
+                at {clock(plan.time)}
               </Text>
-              {t.armCare ? (
-                <View style={s.armTag}>
-                  <ArmCareXs width={12} height={12} />
-                  <Text style={s.armTagText}>Arm care linked</Text>
-                </View>
-              ) : null}
-            </View>
-          </Card>
-        </Pressable>
-      ))}
+              <View style={s.track}>
+                <View style={[s.fill, { width: `${Math.min(1, Math.max(0, (plan.week - 1) / plan.weeks)) * 100}%` }]} />
+              </View>
+            </GlowCard>
+          </>
+        ) : null}
 
-      {active && activeTemplate ? (
-        <>
-          <Text style={s.section}>Active plan</Text>
-          <GlowCard style={{ padding: 16 }}>
-            <View style={s.planHead}>
-              <Text style={s.activeName}>{activeTemplate.name}</Text>
-              <LinkText onPress={() => navigation.navigate('PracticePlan', { templateId: activeTemplate.id })}>Edit</LinkText>
-            </View>
-            <Text style={s.activeMeta}>
-              Week {active.week} of {activeTemplate.weeks} · next session{' '}
-              {active.time.toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' })}
-            </Text>
-            <View style={s.track}>
-              <View style={[s.fill, { width: `${progress * 100}%` }]} />
-            </View>
-          </GlowCard>
-        </>
-      ) : null}
+        {loading && !overview ? <ActivityIndicator color={colors.gold} style={{ paddingVertical: 24 }} /> : null}
+        {error && !overview ? <FormError message={error} /> : null}
+
+        {mine.length ? <Text style={s.section}>For your position</Text> : null}
+        {mine.map(card)}
+        {others.length ? <Text style={s.section}>{`Other ${sport ? (SPORTS[sport]?.name ?? '') : ''} plans`}</Text> : null}
+        {others.map(card)}
+      </ScrollView>
     </AppScreen>
   );
 }
@@ -111,23 +126,11 @@ export default function SkillsScreen({ navigation }: Props) {
 const s = StyleSheet.create({
   h1: { fontFamily: fonts.extrabold, fontSize: 30, lineHeight: 36, letterSpacing: -0.6, color: colors.text },
   lead: { fontFamily: fonts.regular, fontSize: 14, lineHeight: 22, color: colors.textMuted, paddingTop: 6, paddingBottom: 16 },
-  chips: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, paddingBottom: 16 },
-  chip: {
-    height: 38,
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 6,
-    paddingHorizontal: 16,
-    borderRadius: 19,
-    borderWidth: 1,
-    borderColor: colors.border,
-    backgroundColor: colors.surface,
-  },
-  chipText: { fontFamily: fonts.semibold, fontSize: 14, color: colors.textSoft },
   plan: { flexDirection: 'row', alignItems: 'flex-start', gap: 14, padding: 16, marginBottom: 12 },
   planHead: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8 },
   planName: { flex: 1, fontFamily: fonts.extrabold, fontSize: 17, color: colors.text },
-  planMeta: { fontFamily: fonts.regular, fontSize: 13, color: colors.textCaption, paddingTop: 4 },
+  planFocus: { fontFamily: fonts.regular, fontSize: 13, lineHeight: 18, color: colors.textWarm, paddingTop: 4 },
+  planMeta: { fontFamily: fonts.regular, fontSize: 12, color: colors.textCaption, paddingTop: 6 },
   armTag: {
     alignSelf: 'flex-start',
     marginTop: 10,

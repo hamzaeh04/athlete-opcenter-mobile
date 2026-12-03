@@ -1,67 +1,53 @@
-import { useState } from 'react';
-import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { useEffect, useState } from 'react';
+import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { LinearGradient } from 'expo-linear-gradient';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 
 import type { RootStackParamList } from '../../navigation/types';
+import type { ArmCareItem } from '../../api/workoutTypes';
+import { api } from '../../api/endpoints';
 import { colors, fonts, goldDiagonal } from '../../theme';
-import { PrimaryButton } from '../../components/ui';
-import { Card, Footer, HeaderBar, IconSquare } from '../../components/app';
-import { CheckSm, InfoGold, PlayGold } from '../../assets/icons';
+import { FormError, PrimaryButton } from '../../components/ui';
+import { Card, Footer, HeaderBar } from '../../components/app';
+import { errorMessage, useSession } from '../../state/session';
+import { CheckSm, InfoGold } from '../../assets/icons';
 
 type Props = NativeStackScreenProps<RootStackParamList, 'ArmCare'>;
 
 type Tab = 'pre' | 'post' | 'rest';
 
-// Sample protocols until the exercise library API is connected.
-const PROTOCOLS: Record<Tab, { title: string; label: string; items: { name: string; dose: string }[] }> = {
-  pre: {
-    title: 'Pre-activity',
-    label: 'Pre-activity protocol',
-    items: [
-      { name: 'Band External Rotation', dose: '2 × 15' },
-      { name: 'Band Internal Rotation', dose: '2 × 12 each arm' },
-      { name: 'Arm Circles', dose: '30 sec' },
-      { name: 'Prone Y-T-W Raises', dose: '2 × 10' },
-      { name: 'Wrist Flexion / Extension', dose: '1 × 20' },
-      { name: 'Scap Push-Ups', dose: '2 × 12' },
-      { name: 'Band Pull-Aparts', dose: '2 × 15' },
-      { name: 'J-Band Throwers Series', dose: '1 round' },
-    ],
-  },
-  post: {
-    title: 'Post-activity',
-    label: 'Post-activity protocol',
-    items: [
-      { name: 'Sleeper Stretch', dose: '2 × 30 sec' },
-      { name: 'Cross-Body Stretch', dose: '2 × 30 sec' },
-      { name: 'Light Band External Rotation', dose: '1 × 20' },
-      { name: 'Forearm Massage', dose: '2 min' },
-      { name: 'Ice (optional)', dose: '10 min' },
-    ],
-  },
-  rest: {
-    title: 'Rest day',
-    label: 'Rest-day protocol',
-    items: [
-      { name: 'Side-Lying External Rotation', dose: '3 × 12' },
-      { name: 'Prone Y-T-W Raises', dose: '3 × 10' },
-      { name: 'Rhythmic Stabilization', dose: '3 × 20 sec' },
-      { name: 'Wrist Roller', dose: '2 rounds' },
-      { name: 'Thoracic Rotations', dose: '2 × 10' },
-    ],
-  },
+const TABS: Record<Tab, { title: string; label: string; when: string }> = {
+  pre: { title: 'Pre-activity', label: 'Pre-activity protocol', when: 'before you throw or lift' },
+  post: { title: 'Post-activity', label: 'Post-activity protocol', when: 'after throwing or pitching' },
+  rest: { title: 'Rest day', label: 'Rest-day protocol', when: 'on days off from throwing' },
 };
 
+/** The supplied Arm Care Protocol (baseball and softball), by phase. */
 export default function ArmCareScreen({ navigation }: Props) {
+  const profile = useSession().me?.profile;
+  const sport = profile?.activeSport ?? profile?.primarySport ?? 'baseball';
   const [tab, setTab] = useState<Tab>('pre');
-  const [done, setDone] = useState<Record<string, boolean>>({ 'pre:0': true, 'pre:1': true, 'pre:2': true });
-  const protocol = PROTOCOLS[tab];
-  const count = protocol.items.filter((_, i) => done[`${tab}:${i}`]).length;
+  const [items, setItems] = useState<ArmCareItem[] | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [done, setDone] = useState<Record<string, boolean>>({});
+
+  useEffect(() => {
+    let active = true;
+    api
+      .armCare(sport)
+      .then((list) => active && setItems(list))
+      .catch((e) => active && setError(errorMessage(e)));
+    return () => {
+      active = false;
+    };
+  }, [sport]);
+
+  const protocol = (items ?? []).filter((item) => item.phase === tab);
+  const count = protocol.filter((item) => done[item.id]).length;
 
   const completeAll = () => {
-    setDone((d) => ({ ...d, ...Object.fromEntries(protocol.items.map((_, i) => [`${tab}:${i}`, true])) }));
+    setDone((d) => ({ ...d, ...Object.fromEntries(protocol.map((item) => [item.id, true])) }));
     navigation.goBack();
   };
 
@@ -69,11 +55,11 @@ export default function ArmCareScreen({ navigation }: Props) {
     <SafeAreaView style={s.screen} edges={['top', 'left', 'right']}>
       <HeaderBar title="Arm Care" onBack={navigation.goBack} />
       <View style={s.tabs}>
-        {(Object.keys(PROTOCOLS) as Tab[]).map((t) => {
+        {(Object.keys(TABS) as Tab[]).map((t) => {
           const on = t === tab;
           return (
             <Pressable key={t} onPress={() => setTab(t)} style={[s.tab, on && s.tabOn]}>
-              <Text style={[s.tabText, on && s.tabTextOn]}>{PROTOCOLS[t].title}</Text>
+              <Text style={[s.tabText, on && s.tabTextOn]}>{TABS[t].title}</Text>
             </Pressable>
           );
         })}
@@ -83,54 +69,57 @@ export default function ArmCareScreen({ navigation }: Props) {
         <View style={s.notice}>
           <InfoGold width={18} height={18} />
           <Text style={s.noticeText}>
-            Today: Practice 4:00 PM → do <Text style={{ fontFamily: fonts.extrabold, color: colors.gold }}>Pre-activity</Text> before you throw.
+            Do the <Text style={{ fontFamily: fonts.extrabold, color: colors.gold }}>{TABS[tab].title}</Text> protocol {TABS[tab].when}.
           </Text>
         </View>
 
-        <View style={s.head}>
-          <Text style={s.title}>{protocol.label}</Text>
-          <Text style={s.count}>
-            <Text style={{ fontFamily: fonts.bold, color: colors.gold }}>{count}</Text> of {protocol.items.length} done
-          </Text>
-        </View>
-        <View style={s.track}>
-          <View style={[s.fill, { width: `${(count / protocol.items.length) * 100}%` }]} />
-        </View>
+        {!items && !error ? <ActivityIndicator color={colors.gold} style={{ marginTop: 30 }} /> : null}
+        <FormError message={error} style={{ paddingTop: 16 }} />
+        {items && items.length === 0 ? <Text style={[s.dose, { paddingTop: 16 }]}>Arm care is for baseball and softball athletes.</Text> : null}
 
-        <Card style={{ paddingHorizontal: 14, marginTop: 8 }}>
-          {protocol.items.map((item, i) => {
-            const key = `${tab}:${i}`;
-            const checked = !!done[key];
-            return (
-              <View key={key} style={[s.row, i > 0 && s.divided]}>
-                <Pressable onPress={() => setDone((d) => ({ ...d, [key]: !checked }))} hitSlop={8} accessibilityRole="checkbox" accessibilityState={{ checked }}>
-                  {checked ? (
-                    <LinearGradient {...goldDiagonal} style={[s.check, { borderColor: colors.gold }]}>
-                      <CheckSm width={14} height={14} />
-                    </LinearGradient>
-                  ) : (
-                    <View style={s.check} />
-                  )}
-                </Pressable>
-                <View style={{ flex: 1 }}>
-                  <Text style={[s.name, checked && s.struck]}>{item.name}</Text>
-                  <Text style={s.dose}>{item.dose}</Text>
-                </View>
-                <IconSquare
-                  icon={PlayGold}
-                  tone="gold"
-                  size={40}
-                  label={`${item.name} video`}
-                  onPress={() => navigation.navigate('FormVideo', { exerciseId: 'armcare', name: item.name })}
-                />
-              </View>
-            );
-          })}
-        </Card>
+        {protocol.length ? (
+          <>
+            <View style={s.head}>
+              <Text style={s.title}>{TABS[tab].label}</Text>
+              <Text style={s.count}>
+                <Text style={{ fontFamily: fonts.bold, color: colors.gold }}>{count}</Text> of {protocol.length} done
+              </Text>
+            </View>
+            <View style={s.track}>
+              <View style={[s.fill, { width: `${(count / protocol.length) * 100}%` }]} />
+            </View>
+
+            <Card style={{ paddingHorizontal: 14, marginTop: 8 }}>
+              {protocol.map((item, i) => {
+                const checked = !!done[item.id];
+                return (
+                  <View key={item.id} style={[s.row, i > 0 && s.divided]}>
+                    <Pressable onPress={() => setDone((d) => ({ ...d, [item.id]: !checked }))} hitSlop={8} accessibilityRole="checkbox" accessibilityState={{ checked }}>
+                      {checked ? (
+                        <LinearGradient {...goldDiagonal} style={[s.check, { borderColor: colors.gold }]}>
+                          <CheckSm width={14} height={14} />
+                        </LinearGradient>
+                      ) : (
+                        <View style={s.check} />
+                      )}
+                    </Pressable>
+                    <View style={{ flex: 1 }}>
+                      <Text style={[s.name, checked && s.struck]}>{item.name}</Text>
+                      <Text style={s.dose}>
+                        {item.dose}
+                        {item.notes ? ` · ${item.notes}` : ''}
+                      </Text>
+                    </View>
+                  </View>
+                );
+              })}
+            </Card>
+          </>
+        ) : null}
       </ScrollView>
 
       <Footer>
-        <PrimaryButton label="Mark protocol complete" onPress={completeAll} />
+        <PrimaryButton label="Mark protocol complete" disabled={!protocol.length} onPress={completeAll} />
       </Footer>
     </SafeAreaView>
   );
@@ -159,7 +148,7 @@ const s = StyleSheet.create({
   count: { fontFamily: fonts.regular, fontSize: 13, color: colors.textMuted },
   track: { height: 6, borderRadius: 3, backgroundColor: colors.divider, overflow: 'hidden', marginBottom: 6 },
   fill: { height: 6, borderRadius: 3, backgroundColor: colors.gold },
-  row: { height: 64, flexDirection: 'row', alignItems: 'center', gap: 14 },
+  row: { minHeight: 64, paddingVertical: 10, flexDirection: 'row', alignItems: 'center', gap: 14 },
   divided: { borderTopWidth: 1, borderTopColor: colors.divider },
   check: { width: 24, height: 24, borderRadius: 7, borderWidth: 2, borderColor: colors.borderStrong, alignItems: 'center', justifyContent: 'center' },
   name: { fontFamily: fonts.bold, fontSize: 16, color: colors.text },

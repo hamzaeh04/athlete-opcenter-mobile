@@ -1,5 +1,5 @@
-import { ReactNode } from 'react';
-import { Pressable, ScrollView, StyleProp, StyleSheet, Text, View, ViewStyle } from 'react-native';
+import { ReactElement, ReactNode } from 'react';
+import { KeyboardAvoidingView, Platform, Pressable, RefreshControlProps, ScrollView, StyleProp, StyleSheet, Text, View, ViewStyle } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 import type { BottomTabBarProps } from '@react-navigation/bottom-tabs';
@@ -15,6 +15,7 @@ import {
   TabProgressOff,
   TabWorkoutOff,
 } from '../assets/icons';
+import { haptic, useKeyboardVisible } from '../ux/feedback';
 
 /** Screen with the 60px title bar, scrolling body and optional sticky footer. */
 export function AppScreen({
@@ -26,6 +27,8 @@ export function AppScreen({
   children,
   bodyStyle,
   scroll = true,
+  refreshControl,
+  hideFooterWhileTyping = false,
 }: {
   title: string;
   onBack: () => void;
@@ -35,18 +38,30 @@ export function AppScreen({
   children: ReactNode;
   bodyStyle?: StyleProp<ViewStyle>;
   scroll?: boolean;
+  refreshControl?: ReactElement<RefreshControlProps>;
+  /** The sticky footer steps aside while the keyboard is up, so the field being typed in stays visible. */
+  hideFooterWhileTyping?: boolean;
 }) {
+  const typing = useKeyboardVisible();
   return (
     <SafeAreaView style={s.screen} edges={['top', 'left', 'right']}>
       <HeaderBar title={title} onBack={onBack} backIcon={backIcon} right={right} />
-      {scroll ? (
-        <ScrollView contentContainerStyle={[s.body, bodyStyle]} showsVerticalScrollIndicator={false} keyboardShouldPersistTaps="handled">
-          {children}
-        </ScrollView>
-      ) : (
-        <View style={[s.body, { flex: 1 }, bodyStyle]}>{children}</View>
-      )}
-      {footer ? <Footer>{footer}</Footer> : null}
+      <KeyboardAvoidingView style={{ flex: 1 }} behavior="padding">
+        {scroll ? (
+          <ScrollView
+            contentContainerStyle={[s.body, bodyStyle]}
+            showsVerticalScrollIndicator={false}
+            keyboardShouldPersistTaps="handled"
+            keyboardDismissMode={Platform.OS === 'ios' ? 'interactive' : 'on-drag'}
+            refreshControl={refreshControl}
+          >
+            {children}
+          </ScrollView>
+        ) : (
+          <View style={[s.body, { flex: 1 }, bodyStyle]}>{children}</View>
+        )}
+        {footer && !(typing && hideFooterWhileTyping) ? <Footer>{footer}</Footer> : null}
+      </KeyboardAvoidingView>
     </SafeAreaView>
   );
 }
@@ -104,6 +119,7 @@ export function GoldButton({
   icon: Icon,
   iconSize = 14,
   style,
+  testID,
 }: {
   label: string;
   onPress?: () => void;
@@ -113,9 +129,22 @@ export function GoldButton({
   icon?: IconComponent;
   iconSize?: number;
   style?: StyleProp<ViewStyle>;
+  testID?: string;
 }) {
   return (
-    <Pressable onPress={onPress} style={({ pressed }) => [s.goldShadow, { borderRadius: radius }, pressed && { opacity: 0.85 }, style]}>
+    <Pressable
+      testID={testID}
+      onPress={
+        onPress
+          ? () => {
+              haptic.tap();
+              onPress();
+            }
+          : undefined
+      }
+      accessibilityRole="button"
+      style={({ pressed }) => [s.goldShadow, { borderRadius: radius }, pressed && { opacity: 0.85, transform: [{ scale: 0.97 }] }, style]}
+    >
       <LinearGradient {...goldGradient} style={[s.goldBtn, { height, borderRadius: radius, paddingHorizontal: 14 }]}>
         {Icon ? <Icon width={iconSize} height={iconSize} /> : null}
         <Text style={[s.goldLabel, { fontSize }]}>{label}</Text>
@@ -146,11 +175,12 @@ export function IconSquare({
       hitSlop={6}
       accessibilityRole="button"
       accessibilityLabel={label}
-      style={[
+      style={({ pressed }) => [
         s.square,
         { width: size, height: size },
         tone === 'gold' && { backgroundColor: colors.goldTint, borderColor: colors.goldBorder },
         tone === 'surface' && { backgroundColor: colors.surface, borderColor: colors.divider },
+        pressed && { opacity: 0.6 },
       ]}
     >
       <Icon width={iconSize} height={iconSize} />
@@ -160,7 +190,7 @@ export function IconSquare({
 
 export function LinkText({ children, onPress, size = 14 }: { children: string; onPress?: () => void; size?: number }) {
   return (
-    <Pressable onPress={onPress} hitSlop={10}>
+    <Pressable onPress={onPress} hitSlop={10} accessibilityRole="link" style={({ pressed }) => pressed && { opacity: 0.6 }}>
       <Text style={{ fontFamily: fonts.bold, fontSize: size, color: colors.gold }}>{children}</Text>
     </Pressable>
   );
@@ -190,6 +220,7 @@ export function TabBar({ state, navigation }: BottomTabBarProps) {
             accessibilityRole="tab"
             accessibilityState={{ selected: focused }}
             onPress={() => {
+              if (!focused) haptic.select();
               const event = navigation.emit({ type: 'tabPress', target: route.key, canPreventDefault: true });
               if (!focused && !event.defaultPrevented) navigation.navigate(route.name);
             }}

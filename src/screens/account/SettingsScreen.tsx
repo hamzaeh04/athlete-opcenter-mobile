@@ -1,4 +1,4 @@
-import { Linking, Pressable, StyleSheet, Text, View } from 'react-native';
+import { Alert, Linking, Pressable, StyleSheet, Text, View } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 import Constants from 'expo-constants';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
@@ -9,6 +9,9 @@ import { AppScreen, Card, GlowCard } from '../../components/app';
 import { Badge } from '../../components/onboarding';
 import { SPORTS, useOnboarding } from '../../state/onboarding';
 import { useAccount } from '../../state/account';
+import { useSession } from '../../state/session';
+import { useTraining } from '../../state/training';
+import { formatHeight, formatWeight, parseHeight, parseWeight } from '../../state/units';
 import type { IconComponent } from '../../assets/icons';
 import { SetBell, SetChevron, SetCrown, SetDoc, SetLogout, SetRuler, SetShield, SetTrash, SetUser } from '../../assets/icons';
 
@@ -23,6 +26,43 @@ const SHORT_POSITION: Record<string, string> = { Midfielder: 'Mid', Defender: 'D
 export default function SettingsScreen({ navigation }: Props) {
   const { state: profile, update } = useOnboarding();
   const { state: account } = useAccount();
+  const session = useSession();
+  const email = session.me?.user.email ?? '';
+  const { pending } = useTraining();
+
+  const signOutNow = async () => {
+    await session.signOut();
+    navigation.reset({ index: 0, routes: [{ name: 'Login' }] });
+  };
+
+  const logOut = () => {
+    if (!pending) {
+      signOutNow();
+      return;
+    }
+    // Unsent work stays on this phone, filed under this account, and goes out at the next sign-in.
+    Alert.alert(
+      'Some workouts haven’t synced',
+      `${pending} change(s) from your workouts are still on this phone. They’ll sync the next time you log in here. Log out anyway?`,
+      [
+        { text: 'Stay logged in', style: 'cancel' },
+        { text: 'Log out', style: 'destructive', onPress: signOutNow },
+      ],
+    );
+  };
+
+  // Units are a display preference: values stay in inches and pounds on the server.
+  const toggleUnits = () => {
+    const units = profile.units === 'imperial' ? 'metric' : 'imperial';
+    const heightIn = parseHeight(profile.height, profile.units);
+    const weightLb = parseWeight(profile.weight, profile.units);
+    update({
+      units,
+      height: heightIn != null ? formatHeight(heightIn, units) : profile.height,
+      weight: weightLb != null ? formatWeight(weightLb, units) : profile.weight,
+    });
+    session.updateProfile({ units }).catch(() => update({ units: profile.units, height: profile.height, weight: profile.weight }));
+  };
   const name = profile.name.trim() || 'Athlete';
   const initials = name
     .split(/\s+/)
@@ -50,7 +90,7 @@ export default function SettingsScreen({ navigation }: Props) {
           </LinearGradient>
           <View style={{ flex: 1 }}>
             <Text style={s.name}>{name}</Text>
-            <Text style={s.email}>{account.email}</Text>
+            <Text style={s.email}>{email}</Text>
             <View style={s.badges}>
               {profile.sports.map((id) => (
                 <Badge
@@ -74,7 +114,7 @@ export default function SettingsScreen({ navigation }: Props) {
           icon={SetRuler}
           label="Units"
           value={profile.units === 'imperial' ? 'ft / lb' : 'cm / kg'}
-          onPress={() => update({ units: profile.units === 'imperial' ? 'metric' : 'imperial' })}
+          onPress={toggleUnits}
           divided
         />
       </Section>
@@ -95,7 +135,7 @@ export default function SettingsScreen({ navigation }: Props) {
       </Section>
 
       <Section title="Account">
-        <Row icon={SetLogout} label="Log out" chevron={false} onPress={() => navigation.reset({ index: 0, routes: [{ name: 'Login' }] })} />
+        <Row icon={SetLogout} label="Log out" chevron={false} onPress={logOut} />
         <Row icon={SetTrash} label="Delete account" danger onPress={() => navigation.navigate('DeleteAccount')} divided />
       </Section>
 

@@ -9,7 +9,8 @@
     "backgroundColor": "#0a0a0f",
     "ios": {
       "supportsTablet": true,
-      "bundleIdentifier": "com.athleteopcenter.app"
+      "bundleIdentifier": "com.athleteopcenter.app",
+      "usesAppleSignIn": true
     },
     "android": {
       "adaptiveIcon": {
@@ -27,7 +28,17 @@
     "plugins": [
       "expo-font",
       "expo-image",
-      "@react-native-community/datetimepicker"
-    ]
+      "@react-native-community/datetimepicker",
+      "expo-secure-store",
+      [
+        "expo-splash-screen",
+        {
+          "backgroundColor": "#0a0a0f",
+          "image": "./assets/splash-icon.png",
+          "imageWidth": 180
+        }
+      ]
+    ],
+    "scheme": "athleteopcenter"
   }
 }

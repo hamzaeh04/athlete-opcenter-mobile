@@ -1,0 +1,97 @@
+# The hidden 3RM test, FAIL path, on the iOS simulator (baseball, male, 17):
+# a lift logged below the athlete's best shows "One more go" and is carried on.
+# The warm-up is completed through the API first (tapping rows mid-animation is
+# unreliable in Maestro). Prepare a fresh account, then run with its email:
+#   cd backend
+#   npm run dev:account -- qa.simN@example.com baseball male 17
+#   npm run dev:best -- qa.simN@example.com barbell-bent-over-row 100
+#   npm run dev:week -- qa.simN@example.com foundation 3
+#   npm run dev:warmup -- qa.simN@example.com
+#   cd .. && maestro test -e EMAIL=qa.simN@example.com .maestro/workout-test-week-fail.yaml
+appId: host.exp.Exponent
+---
+- runFlow: open-app.yaml
+- runFlow: logout.yaml
+- runFlow:
+    file: login.yaml
+    env:
+      EMAIL: ${EMAIL}
+- scrollUntilVisible:
+    element:
+      id: 'home-workout-button'
+    direction: DOWN
+    timeout: 15000
+- tapOn:
+    id: 'home-workout-button'
+- extendedWaitUntil:
+    visible: 'Finish workout'
+    timeout: 30000
+# The phase card, and the word "test" nowhere.
+- assertVisible: 'Foundation.*'
+- assertNotVisible: '.*[Tt]est.*'
+- takeScreenshot: fail-1-workout
+# The test lift looks like ordinary training: 3 reps, the best to match.
+- scrollUntilVisible:
+    element: 'Barbell Bent-Over Row.*'
+    direction: DOWN
+    timeout: 20000
+- tapOn: 'Barbell Bent-Over Row.*'
+- waitForAnimationToEnd
+- assertVisible: 'Suggested: 100 lb'
+- takeScreenshot: fail-2-row-open
+# Three working sets, the heaviest below his best of 100 lb.
+- tapOn: 'Set 1 weight in pounds'
+- eraseText: 6
+- inputText: '60'
+- pressKey: Enter
+- tapOn: 'Log set 1'
+- waitForAnimationToEnd
+- tapOn: 'Just right'
+# The rest timer bar would cover the next rows.
+- runFlow:
+    when:
+      visible: 'Skip'
+    commands:
+      - tapOn: 'Skip'
+- scrollUntilVisible:
+    element: 'Set 2 weight in pounds'
+    centerElement: true
+    timeout: 15000
+- tapOn: 'Set 2 weight in pounds'
+- eraseText: 6
+- inputText: '80'
+- pressKey: Enter
+- tapOn: 'Log set 2'
+- waitForAnimationToEnd
+- tapOn: 'Just right'
+# The rest timer bar would cover the next rows.
+- runFlow:
+    when:
+      visible: 'Skip'
+    commands:
+      - tapOn: 'Skip'
+- scrollUntilVisible:
+    element: 'Set 3 weight in pounds'
+    centerElement: true
+    timeout: 15000
+- tapOn: 'Set 3 weight in pounds'
+- eraseText: 6
+- inputText: '90'
+- pressKey: Enter
+- tapOn: 'Log set 3'
+- waitForAnimationToEnd
+- tapOn: 'Just right'
+- takeScreenshot: fail-3-sets-logged
+# Finish (the minimum isn't met, so the app asks first).
+- tapOn: 'Finish workout'
+- runFlow:
+    when:
+      visible: 'Finish anyway'
+    commands:
+      - tapOn: 'Finish anyway'
+- extendedWaitUntil:
+    visible: 'One more go'
+    timeout: 30000
+- assertVisible: 'Barbell Bent-Over Row.*'
+- assertVisible: '.*your best is 100 lb.*'
+- takeScreenshot: fail-4-one-more-go

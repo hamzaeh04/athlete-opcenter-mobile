@@ -1,4 +1,7 @@
-import { createContext, ReactNode, useContext, useMemo, useState } from 'react';
+import { createContext, ReactNode, useCallback, useContext, useMemo, useState } from 'react';
+
+import type { ApiProfile, TrainingPhase, Weekday } from '../api/types';
+import { deviceTimeZone, formatHeight, formatWeight, isoToDob, type Units } from './units';
 
 import type { IconComponent } from '../assets/icons';
 import {
@@ -13,10 +16,11 @@ import {
 } from '../assets/icons';
 
 export type SportId = 'baseball' | 'softball' | 'soccer';
-export type Goal = 'muscle' | 'fat' | 'performance' | 'health';
-export type Season = 'in' | 'off';
+/** Library v3's goals: they select the sets, reps, rest and tempo of every workout. */
+export type Goal = 'gain_muscle' | 'get_lean' | 'get_stronger' | 'improve_speed' | 'more_flexibility';
+export type Season = TrainingPhase;
 export type Gender = 'male' | 'female';
-export type Units = 'imperial' | 'metric';
+export type { Units, Weekday };
 
 const DIAMOND = ['Pitcher', 'Catcher', 'Infield', 'Outfield', 'Utility'];
 
@@ -40,10 +44,17 @@ export const SPORT_ORDER: SportId[] = ['baseball', 'softball', 'soccer'];
 export const COMING_SOON = ['Golf', 'Football', 'Basketball', 'Tennis', 'Swimming', 'Volleyball', 'Track & Field', 'Lacrosse'];
 
 export const GOAL_LABEL: Record<Goal, string> = {
-  muscle: 'Gain Muscle',
-  fat: 'Lose Fat',
-  performance: 'Improve Performance',
-  health: 'Stay Healthy',
+  gain_muscle: 'Gain Muscle',
+  get_lean: 'Get Lean',
+  get_stronger: 'Get Stronger',
+  improve_speed: 'Improve Speed',
+  more_flexibility: 'More Flexibility',
+};
+
+export const SEASON_LABEL: Record<Season, string> = {
+  off_season: 'Off-season',
+  pre_season: 'Pre-season',
+  in_season: 'In-season',
 };
 
 export type OnboardingState = {
@@ -59,6 +70,13 @@ export type OnboardingState = {
   units: Units;
   goal: Goal;
   season: Season;
+  /** YYYY-MM-DD; required in pre-season and in-season. */
+  seasonStart: string | null;
+  /** YYYY-MM-DD; required in-season. */
+  seasonEnd: string | null;
+  /** Weekly game days, up to 3 (in-season scheduling). */
+  gameDays: Weekday[];
+  timezone: string;
 };
 
 const initial: OnboardingState = {
@@ -72,17 +90,58 @@ const initial: OnboardingState = {
   height: '',
   weight: '',
   units: 'imperial',
-  goal: 'performance',
-  season: 'in',
+  goal: 'get_stronger',
+  season: 'off_season',
+  seasonStart: null,
+  seasonEnd: null,
+  gameDays: [],
+  timezone: deviceTimeZone(),
 };
 
-type Ctx = { state: OnboardingState; update: (patch: Partial<OnboardingState>) => void };
+type Ctx = {
+  state: OnboardingState;
+  update: (patch: Partial<OnboardingState>) => void;
+  /** Replaces the draft with the profile the API holds (sign-in, app start). */
+  hydrate: (profile: ApiProfile) => void;
+  reset: () => void;
+};
 
 const OnboardingContext = createContext<Ctx | null>(null);
 
+const isSportId = (id: string): id is SportId => id in SPORTS;
+
+/** The API's profile as the screens' draft: text fields formatted in the athlete's units. */
+export function profileToState(profile: ApiProfile, current: OnboardingState = initial): OnboardingState {
+  const units = profile.units ?? current.units;
+  const sports = profile.sports.filter(isSportId);
+  // Consent lives on the server: accepted unless it's asking for the Terms step.
+  const consented = profile.onboarding.nextStep !== 'terms';
+  return {
+    acceptedTerms: consented,
+    acceptedPrivacy: consented,
+    sports,
+    positions: Object.fromEntries(Object.entries(profile.positions).filter(([id]) => isSportId(id))) as Partial<Record<SportId, string>>,
+    name: profile.name ?? '',
+    dob: profile.dateOfBirth ? isoToDob(profile.dateOfBirth) : '',
+    gender: profile.gender ?? current.gender,
+    height: profile.heightIn != null ? formatHeight(profile.heightIn, units) : '',
+    weight: profile.weightLb != null ? formatWeight(profile.weightLb, units) : '',
+    units,
+    goal: profile.goal ?? current.goal,
+    season: profile.trainingPhase ?? current.season,
+    seasonStart: profile.seasonStart,
+    seasonEnd: profile.seasonEnd,
+    gameDays: profile.gameDays,
+    timezone: profile.timezone || current.timezone,
+  };
+}
+
 export function OnboardingProvider({ children }: { children: ReactNode }) {
   const [state, setState] = useState(initial);
-  const value = useMemo<Ctx>(() => ({ state, update: (patch) => setState((s) => ({ ...s, ...patch })) }), [state]);
+  const update = useCallback((patch: Partial<OnboardingState>) => setState((s) => ({ ...s, ...patch })), []);
+  const hydrate = useCallback((profile: ApiProfile) => setState((s) => profileToState(profile, s)), []);
+  const reset = useCallback(() => setState({ ...initial, timezone: deviceTimeZone() }), []);
+  const value = useMemo<Ctx>(() => ({ state, update, hydrate, reset }), [state, update, hydrate, reset]);
   return <OnboardingContext.Provider value={value}>{children}</OnboardingContext.Provider>;
 }
 

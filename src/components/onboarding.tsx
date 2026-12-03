@@ -1,10 +1,11 @@
 import { ReactNode } from 'react';
-import { Pressable, ScrollView, StyleProp, StyleSheet, Text, View, ViewStyle } from 'react-native';
+import { KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleProp, StyleSheet, Text, View, ViewStyle } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { colors, fonts, goldDiagonal, goldHorizontal, radii } from '../theme';
 import { CheckMd, ChevronLeft } from '../assets/icons';
+import { haptic, useKeyboardVisible } from '../ux/feedback';
 
 export const TOTAL_STEPS = 7;
 
@@ -21,6 +22,7 @@ export function StepScreen({
   children: ReactNode;
 }) {
   const insets = useSafeAreaInsets();
+  const typing = useKeyboardVisible();
   return (
     <SafeAreaView style={s.screen} edges={['top', 'left', 'right']}>
       <View style={s.top}>
@@ -43,10 +45,17 @@ export function StepScreen({
           )}
         </View>
       </View>
-      <ScrollView contentContainerStyle={s.body} showsVerticalScrollIndicator={false} keyboardShouldPersistTaps="handled">
-        {children}
-      </ScrollView>
-      <View style={[s.footer, { paddingBottom: Math.max(insets.bottom, 20) }]}>{footer}</View>
+      <KeyboardAvoidingView style={{ flex: 1 }} behavior="padding">
+        <ScrollView
+          contentContainerStyle={s.body}
+          showsVerticalScrollIndicator={false}
+          keyboardShouldPersistTaps="handled"
+          keyboardDismissMode={Platform.OS === 'ios' ? 'interactive' : 'on-drag'}
+        >
+          {children}
+        </ScrollView>
+        <View style={[s.footer, { paddingBottom: typing ? 12 : Math.max(insets.bottom, 20) }]}>{footer}</View>
+      </KeyboardAvoidingView>
     </SafeAreaView>
   );
 }
@@ -94,10 +103,13 @@ export function SelectCard({
 }) {
   return (
     <Pressable
-      onPress={onPress}
+      onPress={() => {
+        haptic.select();
+        onPress();
+      }}
       accessibilityRole="button"
       accessibilityState={{ selected }}
-      style={[s.card, selected && { backgroundColor: colors.goldTint, borderColor: colors.gold }, style]}
+      style={({ pressed }) => [s.card, selected && { backgroundColor: colors.goldTint, borderColor: colors.gold }, pressed && { opacity: 0.8 }, style]}
     >
       {children}
     </Pressable>
@@ -125,10 +137,16 @@ export function Chip({
   dim?: number;
 }) {
   const box = size === 'md' ? s.chipMd : s.chipSm;
+  const press = onPress
+    ? () => {
+        haptic.select();
+        onPress();
+      }
+    : undefined;
   const text = [s.chipText, size === 'sm' && { fontSize: 12 }];
   if (selected) {
     return (
-      <Pressable onPress={onPress}>
+      <Pressable onPress={press} accessibilityRole="button" accessibilityState={{ selected: true }}>
         <LinearGradient {...goldDiagonal} style={[box, { borderColor: colors.gold }]}>
           <Text style={[text, { fontFamily: fonts.extrabold, color: colors.bg }]}>{label}</Text>
         </LinearGradient>
@@ -136,7 +154,12 @@ export function Chip({
     );
   }
   return (
-    <Pressable onPress={onPress} disabled={!onPress} style={[box, s.chipIdle, dashed && { borderStyle: 'dashed' }, dim != null && { opacity: dim }]}>
+    <Pressable
+      onPress={press}
+      disabled={!onPress}
+      accessibilityRole="button"
+      style={({ pressed }) => [box, s.chipIdle, dashed && { borderStyle: 'dashed' }, dim != null && { opacity: dim }, pressed && { opacity: 0.7 }]}
+    >
       <Text style={text}>{label}</Text>
     </Pressable>
   );
@@ -179,7 +202,15 @@ export function Segmented<T extends string>({
             <Text style={[s.segText, fs, { fontFamily: fonts.extrabold, color: colors.bg }]}>{o.label}</Text>
           </LinearGradient>
         ) : (
-          <Pressable key={o.value} onPress={() => onChange(o.value)} style={[s.segOpt, { height: h }]}>
+          <Pressable
+            key={o.value}
+            onPress={() => {
+              haptic.select();
+              onChange(o.value);
+            }}
+            accessibilityRole="button"
+            style={({ pressed }) => [s.segOpt, { height: h }, pressed && { opacity: 0.7 }]}
+          >
             <Text style={[s.segText, fs]}>{o.label}</Text>
           </Pressable>
         ),

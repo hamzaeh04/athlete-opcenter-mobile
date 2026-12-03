@@ -1,5 +1,8 @@
 import { ReactNode, useState } from 'react';
 import {
+  ActivityIndicator,
+  KeyboardAvoidingView,
+  Platform,
   Pressable,
   ScrollView,
   StyleProp,
@@ -16,6 +19,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { colors, fonts, goldGradient, radii } from '../theme';
 import { ChevronLeft, type IconComponent, Close, Eye, CheckSm, AlertTriangle } from '../assets/icons';
+import { haptic } from '../ux/feedback';
 
 type Icon = IconComponent;
 
@@ -24,13 +28,16 @@ export function Screen({ children, scroll = true, header }: { children: ReactNod
     <SafeAreaView style={styles.screen} edges={['top', 'left', 'right']}>
       {header}
       {scroll ? (
-        <ScrollView
-          contentContainerStyle={styles.body}
-          keyboardShouldPersistTaps="handled"
-          showsVerticalScrollIndicator={false}
-        >
-          {children}
-        </ScrollView>
+        <KeyboardAvoidingView style={{ flex: 1 }} behavior="padding">
+          <ScrollView
+            contentContainerStyle={styles.body}
+            keyboardShouldPersistTaps="handled"
+            keyboardDismissMode={Platform.OS === 'ios' ? 'interactive' : 'on-drag'}
+            showsVerticalScrollIndicator={false}
+          >
+            {children}
+          </ScrollView>
+        </KeyboardAvoidingView>
       ) : (
         <View style={[styles.body, { flex: 1 }]}>{children}</View>
       )}
@@ -62,6 +69,7 @@ export function PrimaryButton({
   disabled,
   trailingIcon: Trailing,
   leadingIcon: Leading,
+  loading,
 }: {
   label: string;
   onPress?: () => void;
@@ -69,20 +77,35 @@ export function PrimaryButton({
   disabled?: boolean;
   trailingIcon?: Icon;
   leadingIcon?: Icon;
+  /** Busy: keeps the gold look with a spinner, and ignores taps. */
+  loading?: boolean;
 }) {
-  if (disabled) {
+  if (disabled && !loading) {
     return (
-      <View style={[styles.primary, { backgroundColor: colors.chip }, style]} accessibilityState={{ disabled: true }}>
+      <View style={[styles.primary, { backgroundColor: colors.chip }, style]} accessibilityRole="button" accessibilityState={{ disabled: true }}>
         <Text style={[styles.primaryLabel, { color: colors.textDisabled }]}>{label}</Text>
       </View>
     );
   }
   return (
-    <Pressable onPress={onPress} style={({ pressed }) => [styles.primaryShadow, pressed && { opacity: 0.85 }, style]}>
+    <Pressable
+      onPress={
+        loading
+          ? undefined
+          : () => {
+              haptic.tap();
+              onPress?.();
+            }
+      }
+      accessibilityRole="button"
+      accessibilityState={{ busy: !!loading }}
+      style={({ pressed }) => [styles.primaryShadow, pressed && { opacity: 0.85, transform: [{ scale: 0.985 }] }, loading && { opacity: 0.9 }, style]}
+    >
       <LinearGradient {...goldGradient} style={[styles.primary, { flexDirection: 'row', gap: 10 }]}>
-        {Leading ? <Leading width={18} height={18} /> : null}
+        {loading ? <ActivityIndicator size="small" color={colors.bg} /> : null}
+        {Leading && !loading ? <Leading width={18} height={18} /> : null}
         <Text style={styles.primaryLabel}>{label}</Text>
-        {Trailing ? <Trailing width={18} height={18} /> : null}
+        {Trailing && !loading ? <Trailing width={18} height={18} /> : null}
       </LinearGradient>
     </Pressable>
   );
@@ -108,7 +131,15 @@ export function OutlineButton({
   const small = height < 56;
   return (
     <Pressable
-      onPress={onPress}
+      onPress={
+        onPress
+          ? () => {
+              haptic.tap();
+              onPress();
+            }
+          : undefined
+      }
+      accessibilityRole="button"
       style={({ pressed }) => [
         styles.outline,
         { height, borderRadius: small ? radii.md : radii.lg },
@@ -178,9 +209,29 @@ export function TextField({ label, icon: IconCmp, error, revealable, revealed, o
   );
 }
 
+/** An error from the server or a form check, shown above a screen's main button. */
+export function FormError({ message, style }: { message?: string | null; style?: StyleProp<ViewStyle> }) {
+  if (!message) return null;
+  return (
+    <View style={[styles.errorRow, { paddingTop: 0, paddingBottom: 14 }, style]} accessibilityRole="alert">
+      <AlertTriangle width={14} height={14} />
+      <Text style={styles.errorText}>{message}</Text>
+    </View>
+  );
+}
+
 export function Checkbox({ checked, onPress, label }: { checked: boolean; onPress: () => void; label: string }) {
   return (
-    <Pressable onPress={onPress} style={styles.checkRow} hitSlop={6}>
+    <Pressable
+      onPress={() => {
+        haptic.select();
+        onPress();
+      }}
+      style={styles.checkRow}
+      hitSlop={6}
+      accessibilityRole="checkbox"
+      accessibilityState={{ checked }}
+    >
       <View style={[styles.checkbox, checked && { backgroundColor: colors.gold, borderColor: colors.gold }]}>
         {checked ? <CheckSm width={14} height={14} /> : null}
       </View>

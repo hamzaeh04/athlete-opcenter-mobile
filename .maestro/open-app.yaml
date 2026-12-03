@@ -1,0 +1,48 @@
+# Restarts Expo Go and loads AthleteOpCenter from the dev server listed on its
+# start screen, so every flow runs the latest code. Login and stored data are
+# kept (only Expo Go restarts), so a logged-in athlete stays logged in.
+# Start the dev server first: npx expo start --go --port 8081
+appId: host.exp.Exponent
+---
+- stopApp
+- launchApp:
+    stopApp: true
+# Open the dev server by its link (Expo Go's start-screen list is unreliable).
+# Change the address if your Mac's changes: it's the "Metro waiting on" address.
+- openLink: 'exp://192.168.64.151:8081'
+- runFlow:
+    when:
+      visible: 'Open'
+    commands:
+      - tapOn: 'Open'
+- extendedWaitUntil:
+    visible: 'Continue|Log in|Welcome back|Create account|START|RESUME|REVIEW|Calendar|Nutrition|Progress|Good (morning|afternoon|evening).*'
+    timeout: 180000
+# Expo Go's one-time developer-menu intro.
+- runFlow:
+    when:
+      visible: 'This is the developer menu.*'
+    commands:
+      - tapOn: 'Continue'
+# The intro leads into the developer menu: close it by tapping above the sheet.
+- runFlow:
+    when:
+      visible: 'Fast refresh'
+    commands:
+      - tapOn:
+          point: '50%,6%'
+- extendedWaitUntil:
+    visible: 'Log in|Welcome back|Create account|START|RESUME|REVIEW|Calendar|Nutrition|Progress|Good (morning|afternoon|evening).*|You (didn’t finish|missed) .*'
+    timeout: 60000
+# Yesterday's missed or unfinished lift: the pop-up is optional, close it.
+- runFlow:
+    when:
+      visible: 'You (didn’t finish|missed) .*’s lift\.'
+    commands:
+      - tapOn: 'Cancel'
+# Expo Go restores the last tab: start from Home when logged in.
+- runFlow:
+    when:
+      visible: 'Nutrition'
+    commands:
+      - tapOn: 'Home'

@@ -1,0 +1,121 @@
+# Milestone 3 · Calendar (docs/qa-m3.md CAL1–CAL5, CAL7–CAL9).
+#   maestro test -e EMAIL=qa.sim.m3a@example.com .maestro/m3-calendar.yaml
+# Use a fresh account: CAL1 expects an empty calendar.
+appId: host.exp.Exponent
+---
+- runFlow: login.yaml
+# The tab bar (the Home card also says "Calendar").
+- tapOn:
+    point: '50%,94%'
+# CAL1: empty, no sample events.
+- extendedWaitUntil:
+    visible: 'Nothing scheduled. Tap \+.*'
+    timeout: 20000
+- assertNotVisible: '.*Game vs Hawks.*'
+- assertNotVisible: 'Team practice'
+- takeScreenshot: cal1-empty
+
+# CAL2: add a game.
+- tapOn: 'Add event'
+- extendedWaitUntil:
+    visible: 'New event'
+    timeout: 10000
+- tapOn: 'e.g. Game vs Eagles'
+- inputText: 'Game vs Hawks'
+- tapOn: 'Event type'
+- scrollUntilVisible:
+    element: 'Save event'
+- takeScreenshot: cal2-sheet
+- tapOn: 'Save event'
+- extendedWaitUntil:
+    visible: '.*Game vs Hawks.*'
+    timeout: 10000
+- assertVisible: '.*6:00.PM – 8:30.PM.*reminder 1 hr.*'
+- takeScreenshot: cal2-saved
+
+# CAL7 + CAL8: no title → the type's name (checked through the API after the run);
+# a title starting with "$" is shown as typed.
+- tapOn: 'Add event'
+- extendedWaitUntil:
+    visible: 'New event'
+    timeout: 10000
+- tapOn: 'Practice'
+- scrollUntilVisible:
+    element: 'Save event'
+- tapOn: 'Save event'
+- extendedWaitUntil:
+    notVisible: 'New event'
+    timeout: 10000
+- tapOn: 'Add event'
+- extendedWaitUntil:
+    visible: 'New event'
+    timeout: 10000
+- tapOn: 'Tournament'
+- tapOn: 'e.g. Game vs Eagles'
+- inputText: '$5 entry tournament'
+- tapOn: 'Event type'
+- scrollUntilVisible:
+    element: 'Save event'
+- tapOn: 'Save event'
+- extendedWaitUntil:
+    visible: '.*\$5 entry tournament.*'
+    timeout: 10000
+- takeScreenshot: cal3-three-events
+
+# CAL4: edit. While the edit sheet is open iOS gives the test tool no element
+# tree (deep layout), so these steps tap by position and are checked by screenshot.
+- tapOn: '.*Game vs Hawks.*6:00.PM.*'
+- waitForAnimationToEnd:
+    timeout: 5000
+- takeScreenshot: cal4-edit-sheet
+# Title field.
+- tapOn:
+    point: '50%,38%'
+- eraseText: 20
+- inputText: 'Game vs Eagles'
+- pressKey: Enter
+- waitForAnimationToEnd:
+    timeout: 3000
+- takeScreenshot: cal4-edit-typed
+# Save event.
+- tapOn:
+    point: '50%,89%'
+- extendedWaitUntil:
+    visible: '.*Game vs Eagles.*'
+    timeout: 10000
+- assertNotVisible: '.*Game vs Hawks.*'
+- takeScreenshot: cal4-edited
+
+# CAL5: delete asks first; Cancel keeps it, Delete removes it.
+- tapOn: '.*Game vs Eagles.*6:00.PM.*'
+- waitForAnimationToEnd:
+    timeout: 5000
+# Delete event.
+- tapOn:
+    point: '50%,95%'
+- waitForAnimationToEnd:
+    timeout: 3000
+- takeScreenshot: cal5-confirm
+- tapOn: 'Cancel'
+- waitForAnimationToEnd:
+    timeout: 3000
+- takeScreenshot: cal5-after-cancel
+- tapOn:
+    point: '50%,95%'
+- waitForAnimationToEnd:
+    timeout: 3000
+- tapOn: '^Delete$'
+- extendedWaitUntil:
+    notVisible: '.*Game vs Eagles.*'
+    timeout: 10000
+- takeScreenshot: cal5-deleted
+
+# CAL9: still there after a full restart.
+- runFlow: open-app.yaml
+- tapOn:
+    point: '50%,94%'
+- extendedWaitUntil:
+    visible: '.*\$5 entry tournament.*'
+    timeout: 20000
+- assertNotVisible: '.*Game vs Eagles.*'
+- takeScreenshot: cal9-after-restart

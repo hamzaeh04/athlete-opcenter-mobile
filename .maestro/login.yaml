@@ -1,0 +1,38 @@
+# Logs in as the account given. EMAIL (and PASSWORD, default training2026) come
+# from the calling flow or the command line:
+#   maestro test -e EMAIL=qa.sim.baseball@example.com .maestro/login.yaml
+# No defaults are declared here: Maestro would let them override what's passed in.
+appId: host.exp.Exponent
+---
+- runFlow: open-app.yaml
+# Always the account asked for: log out whoever is logged in.
+- runFlow: logout.yaml
+- runFlow:
+    when:
+      visible: 'Log in'
+    commands:
+      - tapOn:
+          id: 'login-email'
+      - inputText: ${EMAIL}
+      - tapOn:
+          id: 'login-password'
+      - inputText: training2026
+      - pressKey: Enter
+      - extendedWaitUntil:
+          visible: 'Not Now|START|RESUME|REVIEW|Rest day|BONUS|You (didn’t finish|missed) .*'
+          timeout: 30000
+# iOS offers to save the password.
+- runFlow:
+    when:
+      visible: 'Not Now'
+    commands:
+      - tapOn: 'Not Now'
+- runFlow:
+    when:
+      visible: 'You (didn’t finish|missed) .*’s lift\.'
+    commands:
+      - tapOn: 'Cancel'
+- extendedWaitUntil:
+    visible: '.*(START|RESUME|REVIEW|Rest day|BONUS).*'
+    timeout: 60000
+- takeScreenshot: login-home

@@ -1,11 +1,14 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 
 import type { RootStackParamList } from '../../navigation/types';
 import { colors, fonts } from '../../theme';
-import { Checkbox, OrDivider, OutlineButton, PrimaryButton, Screen, Spacer, TextField, styles as ui } from '../../components/ui';
+import { Checkbox, FormError, OrDivider, OutlineButton, PrimaryButton, Screen, Spacer, TextField, styles as ui } from '../../components/ui';
+import { errorMessage, useSession } from '../../state/session';
+import { isAppleSignInAvailable } from '../../auth/social';
+import { EMAIL_ERROR, isEmail } from './email';
 import { LogoMark, Mail, Lock, Apple, Google } from '../../assets/icons';
 
 type Props = NativeStackScreenProps<RootStackParamList, 'Login'>;
@@ -14,6 +17,41 @@ export default function LoginScreen({ navigation }: Props) {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
+  const [busy, setBusy] = useState<'password' | 'apple' | 'google' | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [emailError, setEmailError] = useState<string>();
+  const [appleAvailable, setAppleAvailable] = useState(false);
+  const session = useSession();
+
+  useEffect(() => {
+    isAppleSignInAvailable().then(setAppleAvailable);
+  }, []);
+
+  // Any sign-in: on success, go where the account belongs (onboarding step or Main).
+  const run = async (kind: 'password' | 'apple' | 'google', signIn: () => Promise<keyof RootStackParamList | null>) => {
+    setBusy(kind);
+    setError(null);
+    try {
+      const route = await signIn();
+      if (route) navigation.reset({ index: 0, routes: [{ name: route } as never] });
+    } catch (e) {
+      setError(errorMessage(e));
+    } finally {
+      setBusy(null);
+    }
+  };
+
+  const logIn = () => {
+    if (!email.trim() || !password) {
+      setError('Enter your email and password.');
+      return;
+    }
+    if (!isEmail(email)) {
+      setEmailError(EMAIL_ERROR);
+      return;
+    }
+    run('password', () => session.signIn(email, password));
+  };
 
   return (
     <Screen>
@@ -31,8 +69,15 @@ export default function LoginScreen({ navigation }: Props) {
         label="Email"
         icon={Mail}
         placeholder="you@example.com"
+        testID="login-email"
         value={email}
-        onChangeText={setEmail}
+        onChangeText={(v) => {
+          setEmail(v);
+          setError(null);
+          if (emailError && isEmail(v)) setEmailError(undefined);
+        }}
+        onBlur={() => setEmailError(email.trim() && !isEmail(email) ? EMAIL_ERROR : undefined)}
+        error={emailError}
         keyboardType="email-address"
         autoCapitalize="none"
         autoComplete="email"
@@ -41,8 +86,14 @@ export default function LoginScreen({ navigation }: Props) {
         label="Password"
         icon={Lock}
         placeholder="Password"
+        testID="login-password"
         value={password}
-        onChangeText={setPassword}
+        onChangeText={(v) => {
+          setPassword(v);
+          setError(null);
+        }}
+        onSubmitEditing={logIn}
+        returnKeyType="go"
         secureTextEntry
         revealable
         revealed={showPassword}
@@ -58,13 +109,26 @@ export default function LoginScreen({ navigation }: Props) {
         </Pressable>
       </View>
 
-      <PrimaryButton label="Log in" onPress={() => navigation.reset({ index: 0, routes: [{ name: 'Main' }] })} />
+      <FormError message={error} />
+      <PrimaryButton label={busy === 'password' ? 'Logging in…' : 'Log in'} loading={busy === 'password'} disabled={busy !== null} onPress={logIn} />
       <Spacer h={20} />
       <OrDivider />
       <Spacer h={20} />
-      <OutlineButton label="Continue with Apple" icon={Apple} onPress={() => navigation.navigate('Terms')} />
-      <Spacer h={12} />
-      <OutlineButton label="Continue with Google" icon={Google} onPress={() => navigation.navigate('Terms')} />
+      {appleAvailable ? (
+        <>
+          <OutlineButton
+            label={busy === 'apple' ? 'Connecting to Apple…' : 'Continue with Apple'}
+            icon={Apple}
+            onPress={busy ? undefined : () => run('apple', session.signInWithApple)}
+          />
+          <Spacer h={12} />
+        </>
+      ) : null}
+      <OutlineButton
+        label={busy === 'google' ? 'Connecting to Google…' : 'Continue with Google'}
+        icon={Google}
+        onPress={busy ? undefined : () => run('google', session.signInWithGoogle)}
+      />
 
       <Pressable onPress={() => navigation.navigate('SignUp')} style={s.footer}>
         <Text style={s.footerText}>

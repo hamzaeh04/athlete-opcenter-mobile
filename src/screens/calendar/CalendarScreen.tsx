@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react';
-import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Pressable, RefreshControl, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import type { CompositeScreenProps } from '@react-navigation/native';
@@ -17,7 +17,7 @@ type Props = CompositeScreenProps<BottomTabScreenProps<MainTabParamList, 'Calend
 const WEEKDAYS = ['S', 'M', 'T', 'W', 'T', 'F', 'S'];
 
 export default function CalendarScreen({ navigation }: Props) {
-  const { events } = useCalendar();
+  const { events, loading, pending, refresh } = useCalendar();
   const today = new Date();
   const [month, setMonth] = useState(() => new Date(today.getFullYear(), today.getMonth(), 1));
   const [selected, setSelected] = useState(dateKey(today));
@@ -36,6 +36,13 @@ export default function CalendarScreen({ navigation }: Props) {
     return Array.from({ length: cells.length / 7 }, (_, w) => cells.slice(w * 7, w * 7 + 7));
   }, [month]);
 
+  // Pull down: send what's queued and pick up changes from other devices.
+  const [refreshing, setRefreshing] = useState(false);
+  const pull = () => {
+    setRefreshing(true);
+    refresh().finally(() => setRefreshing(false));
+  };
+
   const shift = (n: number) => setMonth((m) => new Date(m.getFullYear(), m.getMonth() + n, 1));
   const dayEvents = (byDay[selected] ?? []).slice().sort(sortByStart);
   const selectedDate = new Date(`${selected}T00:00:00`);
@@ -50,7 +57,11 @@ export default function CalendarScreen({ navigation }: Props) {
         </Pressable>
       </View>
 
-      <ScrollView contentContainerStyle={s.body} showsVerticalScrollIndicator={false}>
+      <ScrollView
+        contentContainerStyle={s.body}
+        showsVerticalScrollIndicator={false}
+        refreshControl={<RefreshControl refreshing={refreshing} onRefresh={pull} tintColor={colors.gold} />}
+      >
         <View style={s.monthRow}>
           <Pressable style={s.navBtn} onPress={() => shift(-1)} accessibilityLabel="Previous month">
             <ChevronLeft width={20} height={20} />
@@ -106,19 +117,21 @@ export default function CalendarScreen({ navigation }: Props) {
         </View>
 
         <Text style={s.dayTitle}>{selectedDate.toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric' })}</Text>
-        {dayEvents.length === 0 ? <Text style={s.empty}>Nothing scheduled.</Text> : null}
+        {pending ? <Text style={s.empty}>{`${pending} change${pending === 1 ? '' : 's'} waiting for a connection — saved on this phone.`}</Text> : null}
+        {dayEvents.length === 0 ? <Text style={s.empty}>{loading ? 'Loading your calendar…' : 'Nothing scheduled. Tap + to add a game, practice or tournament.'}</Text> : null}
         {dayEvents.map((e) => (
           <Pressable
             key={e.id}
             style={[s.event, { borderColor: EVENT_TYPES[e.type].color }]}
-            onPress={() => (e.planId ? navigation.navigate('PracticePlan', { templateId: e.planId }) : navigation.navigate('EventSheet', { id: e.id }))}
+            // Every event is the athlete's to change, Skills sessions too.
+            onPress={() => navigation.navigate('EventSheet', { id: e.id })}
           >
             <View style={{ flex: 1 }}>
               <Text style={s.eventTitle} numberOfLines={1}>
                 {e.title}
               </Text>
               <Text style={s.eventSub}>
-                {e.planId ? 'From Skills plan · auto-synced' : `${e.start} – ${e.end}${e.reminder !== 'None' ? ` · reminder ${e.reminder.replace(' before', '').replace('hour', 'hr')}` : ''}`}
+                {`${e.start} – ${e.end}${e.planId ? ' · Skills plan' : ''}${e.reminder !== 'None' ? ` · reminder ${e.reminder.replace(' before', '').replace('hour', 'hr')}` : ''}`}
               </Text>
             </View>
             <ChevronRightMd width={18} height={18} />

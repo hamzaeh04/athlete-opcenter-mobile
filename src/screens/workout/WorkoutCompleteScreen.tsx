@@ -9,20 +9,22 @@ import { colors, fonts, goldDiagonal } from '../../theme';
 import { OutlineButton, PrimaryButton } from '../../components/ui';
 import { Card, Footer, GlowCard, LinkText } from '../../components/app';
 import { IconTile } from '../../components/onboarding';
-import { phaseLabel, TODAY, useWorkout } from '../../state/workout';
+import { SlideUp } from '../../components/SlideUp';
+import { useSession } from '../../state/session';
+import { useTraining } from '../../state/training';
 import { CheckLg, GaugeGold, TrophyWhite, TrophyXs } from '../../assets/icons';
 
 type Props = NativeStackScreenProps<RootStackParamList, 'WorkoutComplete'>;
 
 export default function WorkoutCompleteScreen({ navigation, route }: Props) {
-  const { reset, state: workout } = useWorkout();
-  const { minutes, sets, volume, prs, title, unlocked } = route.params;
+  const { minutes, sets, volume, prs, title, unlocked, planTitle: finishedTitle, redo = [] } = route.params;
   const pr = prs[0];
+  const training = useTraining();
+  const block = useSession().me?.profile?.program.currentBlock ?? 'foundation';
+  const planTitle = finishedTitle ?? training.days[training.today]?.plan?.title ?? 'Workout';
+  const blockLabel = block === 'retest' ? '3RM Re-Test' : block.charAt(0).toUpperCase() + block.slice(1);
 
-  const done = () => {
-    reset();
-    navigation.reset({ index: 0, routes: [{ name: 'Main' }] });
-  };
+  const done = () => navigation.reset({ index: 0, routes: [{ name: 'Main' }] });
 
   return (
     <SafeAreaView style={s.screen} edges={['top', 'left', 'right']}>
@@ -38,16 +40,16 @@ export default function WorkoutCompleteScreen({ navigation, route }: Props) {
         </Svg>
 
         <View style={s.hero}>
-          <View style={s.halo}>
+          <SlideUp variant="pop" style={s.halo}>
             <View style={s.ring}>
               <LinearGradient {...goldDiagonal} style={s.badge}>
                 <CheckLg width={44} height={44} />
               </LinearGradient>
             </View>
-          </View>
+          </SlideUp>
           <Text style={s.title}>{title ? `${title} saved` : 'Workout complete'}</Text>
           <Text style={s.sub}>
-            {title ?? TODAY.title} · {phaseLabel(workout.phase)}
+            {title ?? planTitle} · {blockLabel}
           </Text>
         </View>
 
@@ -66,6 +68,7 @@ export default function WorkoutCompleteScreen({ navigation, route }: Props) {
         ) : null}
 
         {pr ? (
+          <SlideUp variant="pop">
           <GlowCard style={{ padding: 16 }}>
             <View style={s.prHead}>
               <Text style={s.eyebrow}>{prs.length > 1 ? `${prs.length} new PRs detected` : 'New PR detected'}</Text>
@@ -81,6 +84,22 @@ export default function WorkoutCompleteScreen({ navigation, route }: Props) {
             ))}
             <Text style={s.prNote}>Your weight recommendations have been updated.</Text>
           </GlowCard>
+          </SlideUp>
+        ) : null}
+
+        {redo.length ? (
+          <Card style={[s.redo, { borderColor: colors.goldBorder }]}>
+            <Text style={s.eyebrow}>One more go</Text>
+            {redo.map((r) => (
+              <Text key={r.lift} style={s.redoText}>
+                <Text style={s.redoLift}>{r.lift}</Text>
+                {r.value != null && r.best != null ? `: ${r.value} lb today, your best is ${r.best} lb.` : ': not quite your best today.'}
+              </Text>
+            ))}
+            <Text style={s.prNote}>
+              {redo.length === 1 ? 'It’s' : 'They’re'} added to your next workout. Match or beat your best to move on to the next phase.
+            </Text>
+          </Card>
         ) : null}
 
         <Card style={s.metrics}>
@@ -103,7 +122,6 @@ export default function WorkoutCompleteScreen({ navigation, route }: Props) {
           icon={TrophyWhite}
           iconSize={17}
           onPress={() => {
-            reset();
             navigation.reset({ index: 0, routes: [{ name: 'Main', params: { screen: 'ProgressTab' } }] });
           }}
         />
@@ -124,6 +142,9 @@ function Stat({ value, label }: { value: string; label: string }) {
 }
 
 const s = StyleSheet.create({
+  redo: { padding: 16, marginTop: 12, gap: 6 },
+  redoText: { fontFamily: fonts.regular, fontSize: 14, lineHeight: 20, color: colors.textMuted },
+  redoLift: { fontFamily: fonts.bold, color: colors.text },
   screen: { flex: 1, backgroundColor: colors.bg },
   body: { flex: 1, paddingTop: 20, paddingHorizontal: 24 },
   hero: { alignItems: 'center' },

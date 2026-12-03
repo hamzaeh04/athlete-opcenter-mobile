@@ -1,12 +1,16 @@
 import { StyleSheet, Text, View } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
+import { useStepBack } from './useStepBack';
 
 import type { RootStackParamList } from '../../navigation/types';
 import { colors, fonts, radii } from '../../theme';
-import { PrimaryButton, TextField } from '../../components/ui';
+import { FormError, PrimaryButton, TextField } from '../../components/ui';
 import { SectionLabel, Segmented, StepScreen, StepTitle } from '../../components/onboarding';
 import { ageFromDob, formatDobInput, Gender, Units, useOnboarding } from '../../state/onboarding';
+import { useSession } from '../../state/session';
+import { useSubmit } from '../../state/useSubmit';
+import { dobToIso, HEIGHT_RANGE_IN, parseHeight, parseWeight, WEIGHT_RANGE_LB } from '../../state/units';
 import { AlertTriangleSm, Calendar, ChevronDown, Ruler, Scale, ShieldGold, User } from '../../assets/icons';
 
 type Props = NativeStackScreenProps<RootStackParamList, 'AthleteProfile'>;
@@ -14,18 +18,54 @@ type Props = NativeStackScreenProps<RootStackParamList, 'AthleteProfile'>;
 const MIN_AGE = 14;
 const MAX_AGE = 18;
 
+/** Library v3 age brackets, shown as the tier the program uses. */
+const tierLabel = (age: number | null) => (age == null || age < MIN_AGE || age > MAX_AGE ? '14–18' : age <= 15 ? '14–15' : age <= 17 ? '16–17' : '18');
+
 export default function AthleteProfileScreen({ navigation }: Props) {
+  const back = useStepBack('AthleteProfile');
   const { state, update } = useOnboarding();
   const age = ageFromDob(state.dob);
   const ageError = age != null && (age < MIN_AGE || age > MAX_AGE);
   const imperial = state.units === 'imperial';
   const canContinue = state.name.trim().length > 0 && age != null && !ageError && !!state.height && !!state.weight;
+  const session = useSession();
+  const { busy, error, setError, submit } = useSubmit();
+
+  const next = () => {
+    const heightIn = parseHeight(state.height, state.units);
+    const weightLb = parseWeight(state.weight, state.units);
+    if (heightIn == null || heightIn < HEIGHT_RANGE_IN.min || heightIn > HEIGHT_RANGE_IN.max) {
+      setError(imperial ? 'Enter your height like 5 ft 8 in (4 ft to 7 ft).' : 'Enter your height in cm (122–213).');
+      return;
+    }
+    if (weightLb == null || weightLb < WEIGHT_RANGE_LB.min || weightLb > WEIGHT_RANGE_LB.max) {
+      setError(imperial ? 'Enter your weight in lb (70–300).' : 'Enter your weight in kg (32–136).');
+      return;
+    }
+    submit(async () => {
+      await session.updateProfile({
+        name: state.name.trim(),
+        dateOfBirth: dobToIso(state.dob)!,
+        gender: state.gender,
+        heightIn,
+        weightLb,
+        units: state.units,
+        timezone: state.timezone,
+      });
+      navigation.navigate('TrainingGoal');
+    });
+  };
 
   return (
     <StepScreen
       step={5}
-      onBack={navigation.goBack}
-      footer={<PrimaryButton label="Continue" disabled={!canContinue} onPress={() => navigation.navigate('TrainingGoal')} />}
+      onBack={back}
+      footer={
+        <>
+          <FormError message={error} />
+          <PrimaryButton label={busy ? 'Saving…' : 'Continue'} loading={busy} disabled={!canContinue || busy} onPress={next} />
+        </>
+      }
     >
       <StepTitle title="About you" gap={16} />
 
@@ -117,7 +157,7 @@ export default function AthleteProfileScreen({ navigation }: Props) {
       >
         <ShieldGold width={20} height={20} />
         <Text style={s.tierLabel}>Age tier (auto from DOB)</Text>
-        <Text style={s.tierValue}>14–18</Text>
+        <Text style={s.tierValue}>{tierLabel(age)}</Text>
       </LinearGradient>
     </StepScreen>
   );

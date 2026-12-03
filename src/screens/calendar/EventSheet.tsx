@@ -1,16 +1,18 @@
 import { useState } from 'react';
-import { KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Alert, KeyboardAvoidingView, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 
 import type { RootStackParamList } from '../../navigation/types';
 import { colors, fonts, goldDiagonal } from '../../theme';
-import { PrimaryButton } from '../../components/ui';
+import { SlideUp } from '../../components/SlideUp';
+import { FormError, PrimaryButton } from '../../components/ui';
 import { IconSquare } from '../../components/app';
 import { FieldLabel, InputField, PickerField, SelectField } from '../../components/fields';
 import { SPORTS, SportId, useOnboarding } from '../../state/onboarding';
-import { CalendarEvent, dateKey, EVENT_TYPES, EventType, formatTime, parseKey, REMINDERS, useCalendar } from '../../state/calendar';
+import { CalendarEvent, dateKey, EVENT_TYPES, EventType, formatTime, parseKey, REMINDERS, to24, useCalendar } from '../../state/calendar';
+import { newItemId } from '../../sync/syncedList';
 import { Bell, Calendar, ChipBaseballActive, ChipSoccer, ClockMd, CloseSm, Note, Pencil, SportSoftballSm, TrashRed } from '../../assets/icons';
 import type { IconComponent } from '../../assets/icons';
 
@@ -41,10 +43,15 @@ export default function EventSheet({ navigation, route }: Props) {
   const [end, setEnd] = useState(timeOn(baseDate, existing?.end ?? '8:30 PM'));
   const [reminder, setReminder] = useState<CalendarEvent['reminder']>(existing?.reminder ?? '1 hour before');
   const [notes, setNotes] = useState(existing?.notes ?? '');
+  const [error, setError] = useState<string | null>(null);
 
   const save = () => {
+    if (to24(formatTime(end)) <= to24(formatTime(start))) {
+      setError('The end time must be after the start time.');
+      return;
+    }
     upsert({
-      id: existing?.id ?? `evt-${Date.now()}`,
+      id: existing?.id ?? newItemId('evt'),
       type,
       title: title.trim() || EVENT_TYPES[type].label,
       sport,
@@ -53,14 +60,30 @@ export default function EventSheet({ navigation, route }: Props) {
       end: formatTime(end),
       reminder,
       notes: notes.trim() || undefined,
+      planId: existing?.planId,
     });
     navigation.goBack();
   };
 
+  const confirmDelete = () => {
+    if (!existing) return;
+    Alert.alert('Delete this event?', `“${existing.title}” will be removed from your calendar.`, [
+      { text: 'Cancel', style: 'cancel' },
+      {
+        text: 'Delete',
+        style: 'destructive',
+        onPress: () => {
+          remove(existing.id);
+          navigation.goBack();
+        },
+      },
+    ]);
+  };
+
   return (
-    <View style={s.root}>
+    <KeyboardAvoidingView behavior="padding" style={s.root}>
       <Pressable style={s.backdrop} onPress={navigation.goBack} accessibilityLabel="Dismiss" />
-      <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} style={[s.sheet, { marginTop: insets.top + 8 }]}>
+      <SlideUp onDismiss={navigation.goBack} style={[s.sheet, { marginTop: insets.top + 8 }]}>
         <View style={s.grabber} />
         <ScrollView contentContainerStyle={{ paddingBottom: Math.max(insets.bottom, 20) }} keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false}>
           <View style={s.head}>
@@ -127,27 +150,27 @@ export default function EventSheet({ navigation, route }: Props) {
             <PickerField label="Start" icon={ClockMd} mode="time" value={start} onChange={setStart} format={formatTime} style={{ flex: 1 }} />
             <PickerField label="End" icon={ClockMd} mode="time" value={end} onChange={setEnd} format={formatTime} style={{ flex: 1 }} />
           </View>
-          <SelectField label="Reminder (push)" icon={Bell} value={reminder} options={REMINDERS} onChange={setReminder} />
-          <InputField label="Notes (optional)" icon={Note} value={notes} onChangeText={setNotes} placeholder="Add a note" />
+          <SelectField label="Reminder" icon={Bell} value={reminder} options={REMINDERS} onChange={setReminder} />
+          <InputField label="Notes (optional)" icon={Note} value={notes} onChangeText={setNotes} placeholder="Add a note" multiline maxLength={500} />
 
+          {existing?.planId ? (
+            <Pressable style={s.planLink} onPress={() => navigation.navigate('PracticePlan', { templateId: existing.planId! })}>
+              <Text style={s.planLinkText}>From your Skills plan · view plan</Text>
+            </Pressable>
+          ) : null}
+          <FormError message={error} style={{ paddingTop: 10 }} />
           <View style={{ paddingTop: 14 }}>
             <PrimaryButton label="Save event" onPress={save} />
           </View>
           {existing ? (
-            <Pressable
-              style={s.delete}
-              onPress={() => {
-                remove(existing.id);
-                navigation.goBack();
-              }}
-            >
+            <Pressable style={s.delete} onPress={confirmDelete}>
               <TrashRed width={15} height={15} />
               <Text style={s.deleteText}>Delete event</Text>
             </Pressable>
           ) : null}
         </ScrollView>
-      </KeyboardAvoidingView>
-    </View>
+      </SlideUp>
+    </KeyboardAvoidingView>
   );
 }
 
@@ -181,6 +204,8 @@ const s = StyleSheet.create({
   },
   typeDot: { width: 8, height: 8, borderRadius: 4 },
   chipText: { fontFamily: fonts.semibold, fontSize: 14, color: colors.textSoft },
+  planLink: { paddingTop: 12 },
+  planLinkText: { fontFamily: fonts.bold, fontSize: 14, color: colors.gold },
   delete: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6, paddingTop: 12 },
   deleteText: { fontFamily: fonts.bold, fontSize: 14, color: colors.dangerText },
 });

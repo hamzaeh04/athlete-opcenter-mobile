@@ -1,87 +1,123 @@
-import { createContext, ReactNode, useContext, useMemo, useState } from 'react';
+import { createContext, ReactNode, useCallback, useContext, useEffect, useMemo, useState } from 'react';
 
-export type MetricId = 'bat' | 'exit' | 'pitch' | 'throw' | 'dash60' | 'pop';
+import { api } from '../api/endpoints';
+import type { ApiMetricEntry, MetricId, ProgressOverview } from '../api/m3Types';
+import { readJson, writeJson } from '../sync/storage';
+import { useSyncedList } from '../sync/syncedList';
+import { useSession } from './session';
+
+export type { MetricId };
 
 export type MetricDef = {
   id: MetricId;
   name: string;
-  unit: 'mph' | 's';
+  unit: 'mph' | 's' | 'in';
   /** Lower is better for timed metrics. */
   lowerIsBetter?: boolean;
+  sports: ('baseball' | 'softball' | 'soccer')[];
 };
 
+const DIAMOND = ['baseball', 'softball'] as MetricDef['sports'];
+
+/** SOW 4.9: Baseball/Softball and Soccer metrics. */
 export const METRICS: MetricDef[] = [
-  { id: 'bat', name: 'Bat speed', unit: 'mph' },
-  { id: 'exit', name: 'Exit velocity', unit: 'mph' },
-  { id: 'pitch', name: 'Pitch speed', unit: 'mph' },
-  { id: 'throw', name: 'Throwing velocity', unit: 'mph' },
-  { id: 'dash60', name: '60-yard dash', unit: 's', lowerIsBetter: true },
-  { id: 'pop', name: 'Pop time', unit: 's', lowerIsBetter: true },
+  { id: 'bat', name: 'Bat speed', unit: 'mph', sports: DIAMOND },
+  { id: 'exit', name: 'Exit velocity', unit: 'mph', sports: DIAMOND },
+  { id: 'pitch', name: 'Pitch speed', unit: 'mph', sports: DIAMOND },
+  { id: 'throw', name: 'Throwing velocity', unit: 'mph', sports: DIAMOND },
+  { id: 'dash60', name: '60-yard dash', unit: 's', lowerIsBetter: true, sports: DIAMOND },
+  { id: 'pop', name: 'Pop time', unit: 's', lowerIsBetter: true, sports: DIAMOND },
+  { id: 'sprint30', name: '30-yard sprint', unit: 's', lowerIsBetter: true, sports: ['soccer'] },
+  { id: 'vertical', name: 'Vertical jump', unit: 'in', sports: ['soccer'] },
+  { id: 'broad', name: 'Broad jump', unit: 'in', sports: ['soccer'] },
 ];
 
-export type MetricEntry = { metric: MetricId; value: number; date: Date; method?: string };
+/** The metrics for a sport (all of them when it isn't known). */
+export const metricsFor = (sport: string | null | undefined) => METRICS.filter((m) => !sport || m.sports.includes(sport as MetricDef['sports'][number]));
 
+export type MetricEntry = { id: string; metric: MetricId; value: number; date: string; method?: string };
+
+/** Ranking tiers (shown once a group has enough athletes; benchmarking is Milestone 5). */
 export const TIERS = ['Below', 'Avg', 'Above', 'Top 25', 'Top 15', 'Top 10'] as const;
 
-// Sample cut-offs (lb) for Female · 14–18 until the rankings service is live.
-const TIER_CUTOFFS: Record<string, number[]> = {
-  'Back Squat': [95, 120, 145, 165, 185, 205],
-  'Bench Press': [65, 95, 125, 145, 160, 180],
-  'Trap Bar Deadlift': [135, 165, 195, 225, 250, 275],
-};
-
-/** Index into TIERS for a 3RM, or -1 if the lift has no cut-offs. */
-export function tierFor(lift: string, value: number) {
-  const cuts = TIER_CUTOFFS[lift];
-  if (!cuts) return -1;
-  let tier = 0;
-  cuts.forEach((c, i) => {
-    if (value >= c) tier = i;
-  });
-  return tier;
-}
-
-// Rankings unlock per group once 50 athletes have logged a 3RM.
-export const RANKING_THRESHOLD = 50;
-export const GROUP_COUNTS: Record<string, number> = { baseball: 64, softball: 31, soccer: 31 };
-
-function daysAgo(n: number) {
-  const d = new Date();
-  d.setDate(d.getDate() - n);
-  return d;
-}
-
-const SEED: MetricEntry[] = [
-  ...[56, 58, 60, 59, 62, 64].map((v, i) => ({ metric: 'bat' as const, value: v, date: daysAgo(70 - i * 12) })),
-  ...[72, 73, 72, 75, 76, 78].map((v, i) => ({ metric: 'exit' as const, value: v, date: daysAgo(70 - i * 12) })),
-  ...[60, 60.5, 60.3, 60.8, 61].map((v, i) => ({ metric: 'pitch' as const, value: v, date: daysAgo(60 - i * 12) })),
-  ...[7.9, 7.7, 7.6, 7.4].map((v, i) => ({ metric: 'dash60' as const, value: v, date: daysAgo(50 - i * 14) })),
-];
-
-export const SESSIONS = [
-  { date: daysAgo(3), title: 'Upper Body Power', minutes: 45 },
-  { date: daysAgo(5), title: 'Lower Body Strength', minutes: 40 },
-  { date: daysAgo(8), title: 'Speed & Agility', minutes: 35 },
-  { date: daysAgo(10), title: 'Upper Body Strength', minutes: 42 },
-];
-
-export const WEEKLY_WORKOUTS = [2, 3, 4, 3, 5, 4, 3, 4];
-
-export const MONTHLY_PR: Record<string, number[]> = {
-  'Back Squat': [145, 155, 160, 168, 175, 185],
-  'Bench Press': [105, 110, 115, 120, 125, 135],
-};
+const byDate = (a: MetricEntry, b: MetricEntry) => a.date.localeCompare(b.date);
+const fromApi = (m: ApiMetricEntry): MetricEntry => ({ id: m.id, metric: m.metric, value: m.value, date: m.date, method: m.method ?? undefined });
+const toApi = (m: MetricEntry): ApiMetricEntry => ({ id: m.id, metric: m.metric, value: m.value, date: m.date, method: m.method ?? null });
 
 type Ctx = {
+  /** PRs, stats and history from finished workouts (`null` until first loaded). */
+  overview: ProgressOverview | null;
+  loading: boolean;
+  error: string | null;
+  refresh: () => Promise<void>;
   entries: MetricEntry[];
   log: (e: MetricEntry) => void;
+  removeEntry: (id: string) => void;
 };
 
 const ProgressContext = createContext<Ctx | null>(null);
+const KEY = 'progress.overview';
 
 export function ProgressProvider({ children }: { children: ReactNode }) {
-  const [entries, setEntries] = useState(SEED);
-  const value = useMemo<Ctx>(() => ({ entries, log: (e) => setEntries((list) => [...list, e]) }), [entries]);
+  const { me, status } = useSession();
+  const userId = me?.user.id ?? null;
+  const ready = status === 'signedIn' && !!me?.profile && me.profile.onboarding.nextStep === null && !!me.user.emailVerified;
+  const [overview, setOverview] = useState<ProgressOverview | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
+
+  const [shownFor, setShownFor] = useState(userId);
+  if (shownFor !== userId) {
+    setShownFor(userId);
+    setOverview(null);
+    setLoading(true);
+  }
+
+  const refresh = useCallback(async () => {
+    if (!ready || !userId) return;
+    try {
+      const next = await api.progress();
+      setOverview(next);
+      setError(null);
+      writeJson(`${KEY}.${userId}`, next).catch(() => undefined);
+    } catch (e) {
+      setError(e instanceof Error ? e.message : 'Couldn’t load your progress.');
+    } finally {
+      setLoading(false);
+    }
+  }, [ready, userId]);
+
+  useEffect(() => {
+    let active = true;
+    if (!ready || !userId) return;
+    readJson<ProgressOverview | null>(`${KEY}.${userId}`, null).then((saved) => {
+      if (!active) return;
+      if (saved) {
+        setOverview(saved);
+        setLoading(false);
+      }
+      refresh();
+    });
+    return () => {
+      active = false;
+    };
+  }, [ready, userId, refresh]);
+
+  const metrics = useSyncedList<MetricEntry>({
+    name: 'metrics',
+    userId,
+    ready,
+    fetchAll: async () => (await api.metrics()).map(fromApi),
+    put: (m) => api.putMetric(toApi(m)),
+    remove: (id) => api.deleteMetric(id),
+    sort: byDate,
+  });
+  const { items, upsert, remove } = metrics;
+
+  const value = useMemo<Ctx>(
+    () => ({ overview, loading, error, refresh, entries: items, log: upsert, removeEntry: remove }),
+    [overview, loading, error, refresh, items, upsert, remove],
+  );
   return <ProgressContext.Provider value={value}>{children}</ProgressContext.Provider>;
 }
 
@@ -99,4 +135,25 @@ export function trendOf(def: MetricDef, values: number[]): 'up' | 'flat' | 'down
   if (better > 0) return 'up';
   if (better < 0) return 'down';
   return 'flat';
+}
+
+/**
+ * The training-correlation insight (SOW 4.9): the metric that improved most
+ * since its first entry, with the workouts done over the same time.
+ */
+export function insightFrom(entries: MetricEntry[], defs: MetricDef[], workoutsSince: (date: string) => number) {
+  let best: { def: MetricDef; change: number; relative: number; since: string; workouts: number } | null = null;
+  for (const def of defs) {
+    const list = entries.filter((e) => e.metric === def.id);
+    if (list.length < 2) continue;
+    const change = list[list.length - 1].value - list[0].value;
+    const better = def.lowerIsBetter ? -change : change;
+    if (better <= 0) continue;
+    const relative = better / list[0].value;
+    // Compared as a share of the starting value, so mph and seconds can be weighed against each other.
+    if (!best || relative > best.relative) {
+      best = { def, change, relative, since: list[0].date, workouts: workoutsSince(list[0].date) };
+    }
+  }
+  return best;
 }

@@ -54,7 +54,7 @@ export default function GameDayScreen({ navigation, route }: Props) {
         </View>
       </LinearGradient>
 
-      <Text style={s.section}>Choose today's plan</Text>
+      <Text style={s.section}>Choose today’s plan</Text>
       <Segmented<Plan>
         fontSize={13}
         options={[

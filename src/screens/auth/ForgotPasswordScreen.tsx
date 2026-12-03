@@ -2,9 +2,12 @@ import { useEffect, useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 
+import { EMAIL_ERROR, isEmail } from './email';
 import type { RootStackParamList } from '../../navigation/types';
 import { colors, fonts } from '../../theme';
-import { Card, NavHeader, OutlineButton, PrimaryButton, Screen, Spacer, TextField, styles as ui } from '../../components/ui';
+import { Card, FormError, NavHeader, OutlineButton, PrimaryButton, Screen, Spacer, TextField, styles as ui } from '../../components/ui';
+import { api } from '../../api/endpoints';
+import { errorMessage } from '../../state/session';
 import { Mail, MailGold, ClockSm as Clock } from '../../assets/icons';
 
 type Props = NativeStackScreenProps<RootStackParamList, 'ForgotPassword'>;
@@ -15,6 +18,9 @@ export default function ForgotPasswordScreen({ navigation }: Props) {
   const [email, setEmail] = useState('');
   const [sent, setSent] = useState(false);
   const [cooldown, setCooldown] = useState(0);
+  const [busy, setBusy] = useState(false);
+  const [emailError, setEmailError] = useState<string>();
+  const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
     if (cooldown <= 0) return;
@@ -22,9 +28,24 @@ export default function ForgotPasswordScreen({ navigation }: Props) {
     return () => clearTimeout(t);
   }, [cooldown]);
 
-  const send = () => {
-    setSent(true);
-    setCooldown(RESEND_SECONDS);
+  // The API answers the same whether or not the email has an account, so the
+  // screen never tells anyone which addresses are registered.
+  const send = async () => {
+    if (!isEmail(email)) {
+      setEmailError(EMAIL_ERROR);
+      return;
+    }
+    setBusy(true);
+    setError(null);
+    try {
+      await api.forgotPassword(email.trim());
+      setSent(true);
+      setCooldown(RESEND_SECONDS);
+    } catch (e) {
+      setError(errorMessage(e));
+    } finally {
+      setBusy(false);
+    }
   };
 
   const mm = Math.floor(cooldown / 60);
@@ -35,20 +56,27 @@ export default function ForgotPasswordScreen({ navigation }: Props) {
       <Spacer h={26} />
       <Text style={ui.h1}>Reset your password</Text>
       <Text style={[ui.lead, { paddingTop: 10, paddingBottom: 24 }]}>
-        Enter the email you signed up with and we'll send you a reset link.
+        Enter the email you signed up with and we’ll send you a reset link.
       </Text>
       <TextField
         label="Email"
         icon={Mail}
         placeholder="you@example.com"
         value={email}
-        onChangeText={setEmail}
+        onChangeText={(v) => {
+          setEmail(v);
+          setError(null);
+          if (emailError && isEmail(v)) setEmailError(undefined);
+        }}
+        onBlur={() => setEmailError(email.trim() && !isEmail(email) ? EMAIL_ERROR : undefined)}
+        error={emailError}
         keyboardType="email-address"
         autoCapitalize="none"
         autoComplete="email"
         gap={20}
       />
-      <PrimaryButton label="Send reset link" onPress={send} />
+      <FormError message={error} />
+      <PrimaryButton label={busy ? 'Sending…' : 'Send reset link'} loading={busy} disabled={busy} onPress={send} />
 
       {sent ? (
         <>
@@ -59,7 +87,7 @@ export default function ForgotPasswordScreen({ navigation }: Props) {
             </View>
             <Text style={s.title}>Check your email</Text>
             <Text style={s.body}>
-              If an account exists for this email, a reset link is on its way. The link expires after [X] hours.
+              If an account exists for this email, a reset link is on its way. The link works once, for 1 hour.
             </Text>
             <View style={{ paddingTop: 18, width: '100%' }}>
               <OutlineButton
@@ -75,10 +103,6 @@ export default function ForgotPasswordScreen({ navigation }: Props) {
               <Text style={[ui.link, { fontSize: 15 }]}>Back to Log in</Text>
             </Pressable>
           </Card>
-          {/* Stand-in for the emailed deep link until the auth backend is wired up. */}
-          <Pressable onPress={() => navigation.navigate('ResetPassword')} style={{ paddingTop: 16, alignItems: 'center' }}>
-            <Text style={s.devLink}>Open reset link</Text>
-          </Pressable>
         </>
       ) : null}
     </Screen>
@@ -99,5 +123,4 @@ const s = StyleSheet.create({
   },
   title: { fontFamily: fonts.extrabold, fontSize: 19, color: colors.text, textAlign: 'center', paddingTop: 16 },
   body: { fontFamily: fonts.regular, fontSize: 14, lineHeight: 21, color: colors.textMuted, textAlign: 'center', paddingTop: 8 },
-  devLink: { fontFamily: fonts.regular, fontSize: 13, color: colors.textDim },
 });

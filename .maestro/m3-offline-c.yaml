@@ -1,0 +1,85 @@
+# Milestone 3 · offline OFF2 (edit + add while offline) and SK15 (starting a plan offline).
+# Run with the API stopped, logged in already, on the Home tab.
+appId: host.exp.Exponent
+---
+- runFlow:
+    when:
+      visible: 'For your position'
+    commands:
+      - tapOn:
+          point: '8%,10%'
+- tapOn:
+    point: '50%,94%'
+- extendedWaitUntil:
+    visible: 'Skills practice plans'
+    timeout: 20000
+# Add one.
+- tapOn: 'Add event'
+- extendedWaitUntil:
+    visible: 'New event'
+    timeout: 10000
+- tapOn: 'e.g. Game vs Eagles'
+- inputText: 'Offline A'
+- tapOn: 'Event type'
+- scrollUntilVisible:
+    element: 'Save event'
+- tapOn: 'Save event'
+- extendedWaitUntil:
+    visible: '.*Offline A.*'
+    timeout: 10000
+- assertVisible: '1 change waiting for a connection.*'
+# Edit it (still offline).
+- tapOn: '.*Offline A.*'
+- extendedWaitUntil:
+    visible: 'Edit event'
+    timeout: 10000
+- tapOn:
+    point: '50%,38%'
+- eraseText: 20
+- inputText: 'Offline A edited'
+- pressKey: Enter
+- waitForAnimationToEnd:
+    timeout: 3000
+- tapOn: 'Save event'
+- extendedWaitUntil:
+    visible: '.*Offline A edited.*'
+    timeout: 10000
+# Add a second one.
+- tapOn: 'Add event'
+- extendedWaitUntil:
+    visible: 'New event'
+    timeout: 10000
+- tapOn: 'e.g. Game vs Eagles'
+- inputText: 'Offline B'
+- tapOn: 'Event type'
+- scrollUntilVisible:
+    element: 'Save event'
+- tapOn: 'Save event'
+- extendedWaitUntil:
+    visible: '.*Offline B.*'
+    timeout: 10000
+- assertVisible: '3 changes waiting for a connection.*'
+- takeScreenshot: off2-waiting
+# SK15: a plan can't start offline: an error, nothing added.
+- swipe:
+    start: '50%,80%'
+    end: '50%,15%'
+    duration: 400
+- swipe:
+    start: '50%,80%'
+    end: '50%,15%'
+    duration: 400
+- tapOn: 'Skills practice plans'
+- extendedWaitUntil:
+    visible: 'For your position'
+    timeout: 20000
+- tapOn: '.*Handling & Shot Stopping.*'
+- extendedWaitUntil:
+    visible: 'Add to calendar'
+    timeout: 10000
+- tapOn: 'Add to calendar'
+- extendedWaitUntil:
+    visible: '.*reach the server.*'
+    timeout: 20000
+- assertVisible: 'Add to calendar'
+- takeScreenshot: sk15-offline-error

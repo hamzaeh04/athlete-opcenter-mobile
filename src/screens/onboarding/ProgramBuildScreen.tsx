@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Animated, Easing, StyleSheet, Text, View } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -14,13 +14,13 @@ type Props = NativeStackScreenProps<RootStackParamList, 'ProgramBuild'>;
 
 const STEP_MS = 700;
 
-export default function ProgramBuildScreen({ navigation }: Props) {
+export default function ProgramBuildScreen({ navigation, route }: Props) {
   const { state } = useOnboarding();
   const firstName = state.name.trim().split(/\s+/)[0] || 'you';
 
-  const steps = [
+  // The API lists what it set up for this athlete (sport, age tier, ACL work…).
+  const steps = route.params?.steps ?? [
     ...state.sports.map((id) => `Loading ${SPORTS[id].name} – ${state.positions[id] ?? ''} exercises`),
-    'Setting age tier 14–18',
     ...(state.gender === 'female' ? ['Adding ACL-prevention & glute/hip work'] : []),
     'Starting Foundation phase',
     'Mapping gym, home & bodyweight options',
@@ -28,8 +28,8 @@ export default function ProgramBuildScreen({ navigation }: Props) {
   ];
 
   const [done, setDone] = useState(0);
-  const progress = useRef(new Animated.Value(0)).current;
-  const spin = useRef(new Animated.Value(0)).current;
+  const [progress] = useState(() => new Animated.Value(0));
+  const [spin] = useState(() => new Animated.Value(0));
 
   useEffect(() => {
     const loop = Animated.loop(Animated.timing(spin, { toValue: 1, duration: 1400, easing: Easing.linear, useNativeDriver: true }));

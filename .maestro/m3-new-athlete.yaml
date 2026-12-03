@@ -1,0 +1,47 @@
+# Milestone 3 · a new Soccer athlete with no workouts (docs/qa-m3.md PR1, PR8, MET2, CAL11, HOME1, HOME3).
+#   maestro test -e EMAIL=qa.sim.m3c@example.com .maestro/m3-new-athlete.yaml
+appId: host.exp.Exponent
+---
+- runFlow: login.yaml
+# HOME1, HOME3: empty cards, no sample data.
+- assertVisible: 'Nothing scheduled. Add games and practices in Calendar.'
+- scrollUntilVisible:
+    element: 'Log weights in your workouts to see your records here.'
+- takeScreenshot: home-empty
+# PR1.
+- tapOn:
+    point: '90%,94%'
+- extendedWaitUntil:
+    visible: 'Rankings coming soon'
+    timeout: 20000
+- assertVisible: '.*Female · 14–15 · Soccer.*'
+- assertVisible: 'No records yet'
+- takeScreenshot: pr1-empty
+# PR8.
+- tapOn: 'Stats'
+- extendedWaitUntil:
+    visible: 'Consistency'
+    timeout: 10000
+- assertVisible: '.*0 weeks.*'
+- takeScreenshot: pr8-stats
+# MET2: Soccer's own metrics.
+- tapOn: 'Sport Metrics'
+- extendedWaitUntil:
+    visible: '.*30-yard sprint.*'
+    timeout: 10000
+- assertVisible: '.*Vertical jump.*'
+- assertVisible: '.*Broad jump.*'
+- assertNotVisible: '.*Bat speed.*'
+- takeScreenshot: met2-soccer
+# CAL11: months.
+- tapOn:
+    point: '50%,94%'
+- extendedWaitUntil:
+    visible: 'December 2026'
+    timeout: 10000
+- tapOn: 'Next month'
+- assertVisible: 'January 2027'
+- tapOn: 'Previous month'
+- tapOn: 'Previous month'
+- assertVisible: 'November 2026'
+- takeScreenshot: cal11-months

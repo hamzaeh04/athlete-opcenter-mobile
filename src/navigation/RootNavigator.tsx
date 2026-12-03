@@ -1,4 +1,5 @@
-import { DarkTheme, NavigationContainer } from '@react-navigation/native';
+import { useEffect } from 'react';
+import { DarkTheme, NavigationContainer, createNavigationContainerRef, type LinkingOptions } from '@react-navigation/native';
 import { createNativeStackNavigator } from '@react-navigation/native-stack';
 import { createBottomTabNavigator } from '@react-navigation/bottom-tabs';
 
@@ -9,6 +10,7 @@ import LoginScreen from '../screens/auth/LoginScreen';
 import SignUpScreen from '../screens/auth/SignUpScreen';
 import ForgotPasswordScreen from '../screens/auth/ForgotPasswordScreen';
 import ResetPasswordScreen from '../screens/auth/ResetPasswordScreen';
+import VerifyEmailScreen from '../screens/auth/VerifyEmailScreen';
 import TermsScreen from '../screens/onboarding/TermsScreen';
 import SportSelectScreen from '../screens/onboarding/SportSelectScreen';
 import PositionSelectScreen from '../screens/onboarding/PositionSelectScreen';
@@ -34,12 +36,14 @@ import NutritionScreen from '../screens/nutrition/NutritionScreen';
 import AddFoodSheet from '../screens/nutrition/AddFoodSheet';
 import SettingsScreen from '../screens/account/SettingsScreen';
 import EditProfileScreen from '../screens/account/EditProfileScreen';
+import ChangeSportScreen from '../screens/account/ChangeSportScreen';
 import NotificationsScreen from '../screens/account/NotificationsScreen';
 import SubscriptionScreen from '../screens/account/SubscriptionScreen';
 import PaywallScreen from '../screens/account/PaywallScreen';
 import DeleteAccountScreen from '../screens/account/DeleteAccountScreen';
 import DeletionScheduledScreen from '../screens/account/DeletionScheduledScreen';
 import ComingSoonScreen from '../screens/ComingSoonScreen';
+import { useSession } from '../state/session';
 
 const Stack = createNativeStackNavigator<RootStackParamList>();
 const Tabs = createBottomTabNavigator<MainTabParamList>();
@@ -49,11 +53,21 @@ const theme = {
   colors: { ...DarkTheme.colors, background: colors.bg, card: colors.bg, primary: colors.gold, text: colors.text },
 };
 
+export const navigationRef = createNavigationContainerRef<RootStackParamList>();
+
+/** athleteopcenter://reset-password?token=… (the password-reset email's "Open in the app"). */
+const linking: LinkingOptions<RootStackParamList> = {
+  prefixes: ['athleteopcenter://'],
+  config: { screens: { ResetPassword: 'reset-password' } },
+};
+
+const AUTH_ROUTES: (keyof RootStackParamList)[] = ['Login', 'SignUp', 'ForgotPassword', 'ResetPassword'];
+
 const overlay = { presentation: 'transparentModal', animation: 'fade', contentStyle: { backgroundColor: 'transparent' } } as const;
 
 function MainTabs() {
   return (
-    <Tabs.Navigator tabBar={(props) => <TabBar {...props} />} screenOptions={{ headerShown: false }}>
+    <Tabs.Navigator tabBar={(props) => <TabBar {...props} />} screenOptions={{ headerShown: false, animation: 'fade' }}>
       <Tabs.Screen name="Home" component={DashboardScreen} />
       <Tabs.Screen
         name="WorkoutTab"
@@ -73,14 +87,24 @@ function MainTabs() {
   );
 }
 
-export default function RootNavigator() {
+export default function RootNavigator({ initialRouteName }: { initialRouteName: keyof RootStackParamList }) {
+  const { status } = useSession();
+
+  // The session ended without the user asking (refresh token expired or revoked elsewhere).
+  useEffect(() => {
+    if (status !== 'signedOut' || !navigationRef.isReady()) return;
+    const current = navigationRef.getCurrentRoute()?.name;
+    if (current && !AUTH_ROUTES.includes(current as keyof RootStackParamList)) navigationRef.reset({ index: 0, routes: [{ name: 'Login' }] });
+  }, [status]);
+
   return (
-    <NavigationContainer theme={theme}>
-      <Stack.Navigator screenOptions={{ headerShown: false, contentStyle: { backgroundColor: colors.bg } }}>
+    <NavigationContainer ref={navigationRef} theme={theme} linking={linking}>
+      <Stack.Navigator initialRouteName={initialRouteName} screenOptions={{ headerShown: false, contentStyle: { backgroundColor: colors.bg } }}>
         <Stack.Screen name="Login" component={LoginScreen} />
         <Stack.Screen name="SignUp" component={SignUpScreen} />
         <Stack.Screen name="ForgotPassword" component={ForgotPasswordScreen} />
         <Stack.Screen name="ResetPassword" component={ResetPasswordScreen} />
+        <Stack.Screen name="VerifyEmail" component={VerifyEmailScreen} options={{ gestureEnabled: false }} />
         <Stack.Screen name="Terms" component={TermsScreen} />
         <Stack.Screen name="SportSelect" component={SportSelectScreen} />
         <Stack.Screen name="PositionSelect" component={PositionSelectScreen} />
@@ -89,13 +113,13 @@ export default function RootNavigator() {
         <Stack.Screen name="Season" component={SeasonScreen} />
         <Stack.Screen name="ProgramBuild" component={ProgramBuildScreen} options={{ gestureEnabled: false }} />
 
-        <Stack.Screen name="Main" component={MainTabs} options={{ gestureEnabled: false }} />
+        <Stack.Screen name="Main" component={MainTabs} options={{ gestureEnabled: false, animation: 'fade' }} />
         <Stack.Screen name="Workout" component={WorkoutScreen} />
         <Stack.Screen name="SwapExercise" component={SwapExerciseSheet} options={overlay} />
         <Stack.Screen name="FormVideo" component={FormVideoModal} options={overlay} />
         <Stack.Screen name="ThreeRMTest" component={ThreeRMTestScreen} />
         <Stack.Screen name="GameDay" component={GameDayScreen} />
-        <Stack.Screen name="WorkoutComplete" component={WorkoutCompleteScreen} options={{ gestureEnabled: false }} />
+        <Stack.Screen name="WorkoutComplete" component={WorkoutCompleteScreen} options={{ gestureEnabled: false, animation: 'fade' }} />
 
         <Stack.Screen name="EventSheet" component={EventSheet} options={overlay} />
         <Stack.Screen name="Skills" component={SkillsScreen} />
@@ -105,6 +129,7 @@ export default function RootNavigator() {
         <Stack.Screen name="LogMetric" component={LogMetricSheet} options={overlay} />
         <Stack.Screen name="Settings" component={SettingsScreen} />
         <Stack.Screen name="EditProfile" component={EditProfileScreen} />
+        <Stack.Screen name="ChangeSport" component={ChangeSportScreen} />
         <Stack.Screen name="Notifications" component={NotificationsScreen} />
         <Stack.Screen name="Subscription" component={SubscriptionScreen} />
         <Stack.Screen name="Paywall" component={PaywallScreen} options={{ presentation: 'fullScreenModal' }} />

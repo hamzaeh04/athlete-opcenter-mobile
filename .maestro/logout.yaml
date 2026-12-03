@@ -1,0 +1,22 @@
+# Logs out if someone is logged in (Home → Settings → Log out).
+appId: host.exp.Exponent
+---
+- runFlow:
+    when:
+      visible: 'Good (morning|afternoon|evening).*'
+    commands:
+      - tapOn: 'Settings'
+      - scrollUntilVisible:
+          element: 'Log out'
+          direction: DOWN
+          timeout: 15000
+      - tapOn: 'Log out'
+      # Unsynced work asks first: leave it on the phone and log out anyway.
+      - runFlow:
+          when:
+            visible: 'Stay logged in'
+          commands:
+            - tapOn: 'Log out'
+      - extendedWaitUntil:
+          visible: 'Log in'
+          timeout: 20000
