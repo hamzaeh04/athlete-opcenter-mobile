@@ -1,4 +1,4 @@
-import { API_URL } from './config';
+import { API_BASE_PATH, API_URL } from './config';
 import { loadTokens, saveTokens, type TokenPair } from './tokens';
 
 /** An error the API answered with, or a network failure (status 0). */
@@ -41,7 +41,7 @@ async function send(path: string, { method = 'GET', body, auth = true }: Request
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), REQUEST_TIMEOUT_MS);
   try {
-    return await fetch(`${API_URL}${path}`, { method, headers, body: body === undefined ? undefined : JSON.stringify(body), signal: controller.signal });
+    return await fetch(`${API_URL}${API_BASE_PATH}${path}`, { method, headers, body: body === undefined ? undefined : JSON.stringify(body), signal: controller.signal });
   } catch {
     throw new ApiError(0, "Can't reach the server. Check your connection and try again.");
   } finally {

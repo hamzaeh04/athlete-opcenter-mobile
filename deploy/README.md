@@ -68,7 +68,7 @@ deploy/deploy.sh production v1.0.0   # a tag
 ```
 
 The script builds the API and admin panel, reloads PM2 one instance at a
-time, and waits for `/ready`. GitHub Actions runs it over SSH: staging on every
+time, and waits for `/athlete-op/ready`. GitHub Actions runs it over SSH: staging on every
 push to `main`, production on a `v*` tag (`.github/workflows/ci.yml`).
 
 **Rollback:** `deploy/deploy.sh production <previous-tag>`.
@@ -76,5 +76,5 @@ push to `main`, production on a `v*` tag (`.github/workflows/ci.yml`).
 ## Operating
 
 - Logs: `pm2 logs api-production` (JSON lines), files in `/var/log/athleteopcenter/`.
-- Health: `/health` (process up), `/ready` (MongoDB reachable).
+- Health: `/athlete-op/health` (process up), `/athlete-op/ready` (MongoDB reachable). Every route is under `/athlete-op`; the API is `/athlete-op/v1`.
 - Restart: `pm2 reload api-production` (zero downtime).

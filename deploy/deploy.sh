@@ -39,7 +39,7 @@ pm2 save
 # Wait for the new instances to be ready.
 PORT=$([[ "$ENV" == "production" ]] && echo 3000 || echo 3001)
 for i in {1..30}; do
-  if curl -fsS "http://127.0.0.1:${PORT}/ready" > /dev/null; then echo "ready"; exit 0; fi
+  if curl -fsS "http://127.0.0.1:${PORT}/athlete-op/ready" > /dev/null; then echo "ready"; exit 0; fi
   sleep 1
 done
 echo "API did not become ready: check pm2 logs api-${ENV}" >&2

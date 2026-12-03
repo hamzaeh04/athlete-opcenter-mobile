@@ -28,7 +28,7 @@ npm run keys:check
 
 | | |
 |---|---|
-| Used in | The ▶ button on any exercise (form video and cues). The API answers `GET /v1/exercises/:id/video`. |
+| Used in | The ▶ button on any exercise (form video and cues). The API answers `GET /athlete-op/v1/exercises/:id/video`. |
 | Without a key | The form screen shows text cues only. Nothing breaks. |
 | Code | `backend/src/musclewiki/` (client, 30-day metadata cache, short-lived video tokens) |
 | One-time setup after adding the key | `npm run content:musclewiki` suggests a video for every exercise (about 220 calls) and writes `content/musclewiki-map.json`. Review it, then `npm run content:import`. The admin Exercise CMS can change any match later. |
@@ -38,8 +38,8 @@ npm run keys:check
 
 | | |
 |---|---|
-| Meal Guide | Nutrition tab → Meal Guide. `GET /v1/nutrition/guide`: calorie and macro targets (Mifflin-St Jeor, the goal and the day: strength, speed or rest), with breakfast, lunch and dinner as Spoonacular recipes and the pre- and post-workout meals built in. Each recipe has a photo and a "View recipe" link (Spoonacular asks apps to link back). |
-| Add food | Nutrition → Add food → search. `GET /v1/nutrition/foods?query=` and `GET /v1/nutrition/foods/:id` give a food's calories and macros; the athlete sets the grams. |
+| Meal Guide | Nutrition tab → Meal Guide. `GET /athlete-op/v1/nutrition/guide`: calorie and macro targets (Mifflin-St Jeor, the goal and the day: strength, speed or rest), with breakfast, lunch and dinner as Spoonacular recipes and the pre- and post-workout meals built in. Each recipe has a photo and a "View recipe" link (Spoonacular asks apps to link back). |
+| Add food | Nutrition → Add food → search. `GET /athlete-op/v1/nutrition/foods?query=` and `GET /athlete-op/v1/nutrition/foods/:id` give a food's calories and macros; the athlete sets the grams. |
 | Without a key | The Meal Guide shows built-in meals scaled to the athlete's targets, and food search shows only the presets. Nothing breaks. |
 | Code | `backend/src/nutrition/` (client, budget and cache, targets, endpoints) |
 | Cost control | Every call is counted against `SPOONACULAR_DAILY_POINTS` and cached. Athletes with the same targets share one recipe search, and a day's plan is made once per athlete. When the day's points are spent, the app falls back to the built-in meals until midnight UTC. About 3 recipe searches (about 6 points) serve every athlete with the same targets. |

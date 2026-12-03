@@ -15,5 +15,11 @@ function resolveApiUrl(): string {
 
 export const API_URL = resolveApiUrl();
 
+/**
+ * The server's base path: every route is under it (backend src/config/paths.ts),
+ * so the app's request paths stay short, e.g. "/v1/calendar/events".
+ */
+export const API_BASE_PATH = '/athlete-op';
+
 export const GOOGLE_WEB_CLIENT_ID = process.env.EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID ?? '';
 export const GOOGLE_IOS_CLIENT_ID = process.env.EXPO_PUBLIC_GOOGLE_IOS_CLIENT_ID ?? '';

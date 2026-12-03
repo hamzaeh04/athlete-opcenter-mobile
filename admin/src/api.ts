@@ -1,5 +1,7 @@
 /** The API's origin, per build mode: .env.development, .env.staging, .env.production. */
 export const API_URL = (import.meta.env.VITE_API_URL as string | undefined) ?? 'http://localhost:3000';
+/** The server's base path: every route is under it (backend src/config/paths.ts). */
+export const API_BASE_PATH = '/athlete-op';
 
 interface TokenPair {
   accessToken: string;
@@ -34,7 +36,7 @@ async function send(path: string, init: RequestInit & { json?: unknown } = {}): 
   const headers = new Headers(init.headers);
   if (init.json !== undefined) headers.set('Content-Type', 'application/json');
   if (tokens) headers.set('Authorization', `Bearer ${tokens.accessToken}`);
-  return fetch(`${API_URL}${path}`, { ...init, headers, body: init.json !== undefined ? JSON.stringify(init.json) : init.body });
+  return fetch(`${API_URL}${API_BASE_PATH}${path}`, { ...init, headers, body: init.json !== undefined ? JSON.stringify(init.json) : init.body });
 }
 
 async function toError(res: Response): Promise<ApiError> {
