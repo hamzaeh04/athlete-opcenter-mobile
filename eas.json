@@ -19,7 +19,7 @@
       "autoIncrement": true,
       "channel": "production",
       "env": {
-        "EXPO_PUBLIC_API_URL": "https://api.athleteopcenter.com"
+        "EXPO_PUBLIC_API_URL": "https://app.yourwebsitemockup.net"
       }
     }
   },
