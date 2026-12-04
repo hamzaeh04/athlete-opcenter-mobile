@@ -105,6 +105,9 @@ type Ctx = {
   loading: boolean;
   /** Changes waiting for a connection. */
   pending: number;
+  /** A change the server refused: its reason. */
+  rejected: string | null;
+  clearRejected: () => void;
   upsert: (e: CalendarEvent) => void;
   remove: (id: string) => void;
   /** Reloads from the server (e.g. after a Skills plan added sessions). */
@@ -126,8 +129,11 @@ export function CalendarProvider({ children }: { children: ReactNode }) {
     remove: (id) => api.deleteEvent(id),
     sort: byDateAndTime,
   });
-  const { items, loading, pending, upsert, remove, refresh } = list;
-  const value = useMemo<Ctx>(() => ({ events: items, loading, pending, upsert, remove, refresh }), [items, loading, pending, upsert, remove, refresh]);
+  const { items, loading, pending, rejected, clearRejected, upsert, remove, refresh } = list;
+  const value = useMemo<Ctx>(
+    () => ({ events: items, loading, pending, rejected, clearRejected, upsert, remove, refresh }),
+    [items, loading, pending, rejected, clearRejected, upsert, remove, refresh],
+  );
   return <CalendarContext.Provider value={value}>{children}</CalendarContext.Provider>;
 }
 

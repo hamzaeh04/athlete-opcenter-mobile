@@ -15,6 +15,10 @@ export class ApiError extends Error {
   }
 }
 
+/** Worth sending again later (no connection, signed out, busy or failing server), as opposed to refused. */
+export const isRetryable = (error: unknown) =>
+  !(error instanceof ApiError) || [0, 401, 408, 429].includes(error.status) || error.status >= 500;
+
 type SignedOutListener = () => void;
 const signedOutListeners = new Set<SignedOutListener>();
 

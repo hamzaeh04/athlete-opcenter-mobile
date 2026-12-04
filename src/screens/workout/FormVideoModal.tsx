@@ -62,7 +62,7 @@ export default function FormVideoModal({ navigation, route }: Props) {
         ) : (
           <View style={s.unavailable}>
             <VideoOff width={18} height={18} />
-            <Text style={s.unavailableText}>{failed ? 'Video needs a connection — text cues only.' : 'Video not available — text cues only.'}</Text>
+            <Text style={s.unavailableText}>{failed ? 'Video needs a connection — follow the coaching cues below.' : 'No video for this exercise — follow the coaching cues below.'}</Text>
           </View>
         )}
 

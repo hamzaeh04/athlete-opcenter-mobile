@@ -22,14 +22,13 @@ const clock = (time: string) => {
 };
 
 export default function SkillsScreen({ navigation }: Props) {
-  const { overview, loading, error, refresh } = useSkills();
+  const { overview, plans, loading, error, refresh } = useSkills();
   const [refreshing, setRefreshing] = useState(false);
   const sport = overview?.sport as SportId | null | undefined;
   const position = overview?.position ?? null;
   const templates = overview?.templates ?? [];
   const mine = templates.filter((t) => t.position === position);
   const others = templates.filter((t) => t.position !== position);
-  const plan = overview?.plan ?? null;
 
   const card = (t: SkillTemplate) => (
     <Pressable key={t.id} onPress={() => navigation.navigate('PracticePlan', { templateId: t.id })}>
@@ -82,34 +81,32 @@ export default function SkillsScreen({ navigation }: Props) {
           you can move or delete any of them.
         </Text>
 
-        {plan ? (
-          <>
-            <Text style={s.section}>Active plan</Text>
-            <GlowCard style={{ padding: 16, marginBottom: 12 }}>
-              <View style={s.planHead}>
-                <Text style={s.activeName}>{plan.name}</Text>
-                <LinkText onPress={() => navigation.navigate('PracticePlan', { templateId: plan.templateId })}>Edit</LinkText>
-              </View>
-              <Text style={s.activeMeta}>
-                {plan.week === 0
-                  ? `Starts ${plan.startDate}`
-                  : plan.week > plan.weeks
-                    ? 'Finished · pick a new plan to keep going'
-                    : `Week ${plan.week} of ${plan.weeks}`}
-                {' · '}
-                {plan.days
-                  .slice()
-                  .sort()
-                  .map((d) => DAY_NAMES[d])
-                  .join(', ')}{' '}
-                at {clock(plan.time)}
-              </Text>
-              <View style={s.track}>
-                <View style={[s.fill, { width: `${Math.min(1, Math.max(0, (plan.week - 1) / plan.weeks)) * 100}%` }]} />
-              </View>
-            </GlowCard>
-          </>
-        ) : null}
+        {plans.length ? <Text style={s.section}>{plans.length === 1 ? 'Active plan' : `Active plans · ${plans.length}`}</Text> : null}
+        {plans.map((plan) => (
+          <GlowCard key={plan.templateId} style={{ padding: 16, marginBottom: 12 }}>
+            <View style={s.planHead}>
+              <Text style={s.activeName}>{plan.name}</Text>
+              <LinkText onPress={() => navigation.navigate('PracticePlan', { templateId: plan.templateId })}>Edit</LinkText>
+            </View>
+            <Text style={s.activeMeta}>
+              {plan.week === 0
+                ? `Starts ${plan.startDate}`
+                : plan.week > plan.weeks
+                  ? 'Finished · start it again from Edit'
+                  : `Week ${plan.week} of ${plan.weeks}`}
+              {' · '}
+              {plan.days
+                .slice()
+                .sort()
+                .map((d) => DAY_NAMES[d])
+                .join(', ')}{' '}
+              at {clock(plan.time)}
+            </Text>
+            <View style={s.track}>
+              <View style={[s.fill, { width: `${Math.min(1, Math.max(0, (plan.week - 1) / plan.weeks)) * 100}%` }]} />
+            </View>
+          </GlowCard>
+        ))}
 
         {loading && !overview ? <ActivityIndicator color={colors.gold} style={{ paddingVertical: 24 }} /> : null}
         {error && !overview ? <FormError message={error} /> : null}

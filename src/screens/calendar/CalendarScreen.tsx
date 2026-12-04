@@ -17,7 +17,7 @@ type Props = CompositeScreenProps<BottomTabScreenProps<MainTabParamList, 'Calend
 const WEEKDAYS = ['S', 'M', 'T', 'W', 'T', 'F', 'S'];
 
 export default function CalendarScreen({ navigation }: Props) {
-  const { events, loading, pending, refresh } = useCalendar();
+  const { events, loading, pending, rejected, clearRejected, refresh } = useCalendar();
   const today = new Date();
   const [month, setMonth] = useState(() => new Date(today.getFullYear(), today.getMonth(), 1));
   const [selected, setSelected] = useState(dateKey(today));
@@ -117,6 +117,11 @@ export default function CalendarScreen({ navigation }: Props) {
         </View>
 
         <Text style={s.dayTitle}>{selectedDate.toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric' })}</Text>
+        {rejected ? (
+          <Pressable onPress={clearRejected}>
+            <Text style={[s.empty, { color: colors.dangerText }]}>{`A change wasn’t saved: ${rejected}. Tap to dismiss.`}</Text>
+          </Pressable>
+        ) : null}
         {pending ? <Text style={s.empty}>{`${pending} change${pending === 1 ? '' : 's'} waiting for a connection — saved on this phone.`}</Text> : null}
         {dayEvents.length === 0 ? <Text style={s.empty}>{loading ? 'Loading your calendar…' : 'Nothing scheduled. Tap + to add a game, practice or tournament.'}</Text> : null}
         {dayEvents.map((e) => (

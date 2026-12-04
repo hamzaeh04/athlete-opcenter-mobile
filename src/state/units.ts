@@ -38,6 +38,39 @@ export function formatHeight(inches: number, units: Units): string {
   return `${Math.floor(total / 12)} ft ${total % 12} in`;
 }
 
+/**
+ * The typed part of a field that adds its own unit. Backspace on the unit
+ * ("150 l") leaves the same digits behind, so it takes the last one instead.
+ */
+function typedDigits(next: string, previous: string, clean: (text: string) => string): string {
+  const typed = clean(next);
+  return next.length < previous.length && typed === clean(previous) ? typed.slice(0, -1) : typed;
+}
+
+const onlyDigits = (text: string) => text.replace(/\D/g, '');
+
+/**
+ * The height field as it's typed, from digits alone: "5" → "5 ft",
+ * "58" → "5 ft 8 in", "510" → "5 ft 10 in"; metric "173" → "173 cm".
+ */
+export function formatHeightInput(next: string, previous: string, units: Units): string {
+  const digits = typedDigits(next, previous, onlyDigits);
+  if (!digits) return '';
+  if (units === 'metric') return `${digits.slice(0, 3)} cm`;
+  const feet = digits[0];
+  let inches = digits.slice(1, 3);
+  // Only 10 and 11 are two-digit inches: any other extra digit is ignored.
+  if (Number(inches) > 11) inches = inches[0];
+  return inches ? `${feet} ft ${inches} in` : `${feet} ft`;
+}
+
+/** The weight field as it's typed: "150" → "150 lb", "68,5" → "68.5 kg". */
+export function formatWeightInput(next: string, previous: string, units: Units): string {
+  const clean = (text: string) => text.replace(/,/g, '.').replace(/[^\d.]/g, '');
+  const m = typedDigits(next, previous, clean).match(/^(\d{1,3})\d*(\.\d?)?/);
+  return m ? `${m[1]}${m[2] ?? ''} ${units === 'metric' ? 'kg' : 'lb'}` : '';
+}
+
 /** Pounds from "150", "150 lb" or "68 kg" (metric). */
 export function parseWeight(text: string, units: Units): number | null {
   const value = Number.parseFloat(text.trim().replace(',', '.'));
@@ -58,6 +91,31 @@ export function dobToIso(dob: string): string | null {
 export function isoToDob(iso: string): string {
   const [y, m, d] = iso.split('-');
   return `${m} / ${d} / ${y}`;
+}
+
+/**
+ * What's wrong with a typed date of birth, as soon as it can be told (a month
+ * over 12 after two digits), or `null` while it's still fine or unfinished.
+ */
+export function dobProblem(dob: string, now = new Date()): string | null {
+  const digits = dob.replace(/\D/g, '');
+  if (digits.length >= 2) {
+    const month = Number(digits.slice(0, 2));
+    if (month < 1 || month > 12) return 'Month must be 01–12. Enter it as MM / DD / YYYY.';
+  }
+  if (digits.length >= 4) {
+    const month = Number(digits.slice(0, 2));
+    const day = Number(digits.slice(2, 4));
+    // 2000 is a leap year, so 29 February passes until the year is known.
+    const most = new Date(2000, month, 0).getDate();
+    if (day < 1 || day > most) return `That month has ${most} days. Enter the date as MM / DD / YYYY.`;
+  }
+  if (digits.length < 8) return null;
+  const year = Number(digits.slice(4, 8));
+  const birth = new Date(year, Number(digits.slice(0, 2)) - 1, Number(digits.slice(2, 4)));
+  if (birth.getDate() !== Number(digits.slice(2, 4))) return `${year} isn’t a leap year: February has 28 days.`;
+  if (birth > now || year < 1900) return 'Enter a real year of birth.';
+  return null;
 }
 
 /** A local Date → "YYYY-MM-DD" (a calendar day, not an instant). */

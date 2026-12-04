@@ -21,9 +21,8 @@ const DAYS = ['S', 'M', 'T', 'W', 'T', 'F', 'S'];
 type Drill = { id: string; name: string; dose: string };
 type Draft = { days: boolean[]; start: Date; time: Date; drills: Drill[] };
 
-/** The form: the active plan's choices when it's this plan, else the template's suggestion. */
-function draftFor(template: SkillTemplate, active: ActiveSkillPlan | null): Draft {
-  const mine = active?.templateId === template.id ? active : null;
+/** The form: this plan's own choices when it's running, else the template's suggestion. */
+function draftFor(template: SkillTemplate, mine: ActiveSkillPlan | null): Draft {
   const time = new Date();
   const [h, m] = (mine?.time ?? '16:00').split(':').map(Number);
   time.setHours(h, m, 0, 0);
@@ -33,7 +32,7 @@ function draftFor(template: SkillTemplate, active: ActiveSkillPlan | null): Draf
 }
 
 export default function PracticePlanScreen({ navigation, route }: Props) {
-  const { overview, template: find, save: savePlan, stop } = useSkills();
+  const { plans, template: find, save: savePlan, stop } = useSkills();
   const template = find(route.params.templateId);
   if (!template) {
     return (
@@ -42,7 +41,8 @@ export default function PracticePlanScreen({ navigation, route }: Props) {
       </AppScreen>
     );
   }
-  return <PlanForm key={template.id} template={template} active={overview?.plan ?? null} onSave={savePlan} onStop={stop} navigation={navigation} />;
+  const active = plans.find((p) => p.templateId === template.id) ?? null;
+  return <PlanForm key={template.id} template={template} active={active} onSave={savePlan} onStop={() => stop(template.id)} navigation={navigation} />;
 }
 
 function PlanForm({
@@ -55,7 +55,7 @@ function PlanForm({
   template: SkillTemplate;
   active: ActiveSkillPlan | null;
   onSave: ReturnType<typeof useSkills>['save'];
-  onStop: ReturnType<typeof useSkills>['stop'];
+  onStop: () => Promise<void>;
   navigation: Props['navigation'];
 }) {
   const [plan, setPlan] = useState<Draft>(() => draftFor(template, active));
@@ -63,8 +63,7 @@ function PlanForm({
   const doseRef = useRef<ComponentRef<typeof TextInput>>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const isActive = active?.templateId === template.id;
-  const replacing = !!active && !isActive;
+  const isActive = !!active;
 
   const setDrill = (id: string, patch: Partial<Drill>) =>
     setPlan((p) => ({ ...p, drills: p.drills.map((d) => (d.id === id ? { ...d, ...patch } : d)) }));
@@ -93,20 +92,8 @@ function PlanForm({
     }
   };
 
-  const save = () => {
-    if (!replacing) return submit();
-    Alert.alert(
-      `Switch to ${template.name}?`,
-      `Your “${active!.name}” sessions from today on are replaced. Past sessions, and any you changed, stay on your calendar.`,
-      [
-        { text: 'Cancel', style: 'cancel' },
-        { text: 'Switch plan', onPress: submit },
-      ],
-    );
-  };
-
   const confirmStop = () =>
-    Alert.alert('Stop this plan?', 'Its upcoming sessions are removed from your calendar. Past sessions, and any you changed, stay.', [
+    Alert.alert('Stop this plan?', 'Its upcoming sessions are removed from your calendar. Past sessions, ones you changed, and your other plans stay.', [
       { text: 'Cancel', style: 'cancel' },
       {
         text: 'Stop plan',
@@ -140,7 +127,7 @@ function PlanForm({
             leadingIcon={CalendarDark}
             loading={busy}
             disabled={busy}
-            onPress={save}
+            onPress={submit}
           />
         </>
       }

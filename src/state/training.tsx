@@ -72,6 +72,9 @@ type Ctx = {
   /** Mutations waiting for a connection. */
   pending: number;
   online: boolean;
+  /** The server refused a workout change (it was not saved): its reason, until dismissed. */
+  syncError: string | null;
+  clearSyncError(): void;
   load(date: string): Promise<DayState>;
   dispatch(date: string, input: MutationInput, extra?: { swap?: Queued['swap'] }): void;
   /** Completes the day's session and resolves with the server's summary (PRs) when it can reach it. */
@@ -152,11 +155,14 @@ export function TrainingProvider({ children }: { children: ReactNode }) {
   const userId = me?.user.id ?? null;
   const ready = status === 'signedIn' && !!profile && profile.onboarding.nextStep === null && !!me?.user.emailVerified;
   const today = useToday(profile?.timezone ?? 'UTC');
-  const environment = (profile?.environment ?? 'full') as Environment;
+  // Everyone trains with the Full Gym workout (the gym switcher was removed).
+  const environment: Environment = 'full';
 
   const [days, setDays] = useState<Record<string, DayState>>({});
   const [pending, setPending] = useState(0);
   const [online, setOnline] = useState(true);
+  const [syncError, setSyncError] = useState<string | null>(null);
+  const clearSyncError = useCallback(() => setSyncError(null), []);
 
   // Kept in refs as well: the sync loop reads the latest values outside React's render.
   const outbox = useRef<Queued[]>([]);
@@ -178,6 +184,7 @@ export function TrainingProvider({ children }: { children: ReactNode }) {
     setShownFor(userId);
     setDays({});
     setPending(0);
+    setSyncError(null);
   }
 
   const persist = useCallback(() => {
@@ -280,6 +287,7 @@ export function TrainingProvider({ children }: { children: ReactNode }) {
             }
             // This one mutation can't be read by the server: it would block the queue forever.
             console.warn(`[sync] dropped ${batch[0].mutation.type} for ${batch[0].mutation.date}`);
+            setSyncError(`${batch[0].mutation.type} on ${batch[0].mutation.date}: ${error.message}`);
             outbox.current = outbox.current.slice(1);
             await persist();
             continue;
@@ -291,6 +299,7 @@ export function TrainingProvider({ children }: { children: ReactNode }) {
           if (result.status === 'rejected') {
             const queued = batch.find((q) => q.mutation.id === result.id);
             console.warn(`[sync] rejected ${queued?.mutation.type ?? result.id} for ${queued?.mutation.date}: ${result.error}`);
+            setSyncError(`${queued?.mutation.type ?? 'change'} on ${queued?.mutation.date}: ${result.error}`);
           }
         }
         const done = new Set(response.results.map((r) => r.id));
@@ -587,6 +596,8 @@ export function TrainingProvider({ children }: { children: ReactNode }) {
       days,
       pending,
       online,
+      syncError,
+      clearSyncError,
       load,
       dispatch,
       complete,
@@ -598,7 +609,7 @@ export function TrainingProvider({ children }: { children: ReactNode }) {
       restFor,
       saveRest,
     }),
-    [today, days, pending, online, load, dispatch, complete, discard, answerMissed, dismissAutoClosed, draftFor, saveDraft, restFor, saveRest],
+    [today, days, pending, online, syncError, clearSyncError, load, dispatch, complete, discard, answerMissed, dismissAutoClosed, draftFor, saveDraft, restFor, saveRest],
   );
   return <TrainingContext.Provider value={value}>{children}</TrainingContext.Provider>;
 }

@@ -66,6 +66,9 @@ export interface SkillsOverview {
   sport: ApiSportId | null;
   position: string | null;
   templates: SkillTemplate[];
+  /** The plans running, most recently saved first. */
+  plans?: ActiveSkillPlan[];
+  /** The latest one only (a server from before several plans were allowed). */
   plan: ActiveSkillPlan | null;
 }
 
@@ -95,9 +98,22 @@ export interface RangeStats {
   volume: number;
 }
 
+export interface DayVolume {
+  date: string;
+  workouts: number;
+  /** lb. */
+  volume: number;
+  /** Lifts whose 3RM was recorded that day. */
+  threeRm: string[];
+}
+
 export interface ProgressOverview {
   today: string;
   prs: PersonalRecord[];
+  /** The last 7 days, newest first (absent from older servers). */
+  days?: DayVolume[];
+  /** 3RMs recorded in the last 14 days. */
+  recentThreeRm?: { exerciseId: string; name: string; weight: number; date: string }[];
   stats: { week: RangeStats; month: RangeStats; all: RangeStats; streakWeeks: number };
   history: {
     weekly: { weekOf: string; workouts: number }[];

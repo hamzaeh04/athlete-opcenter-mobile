@@ -10,7 +10,7 @@ import { SectionLabel, Segmented, StepScreen, StepTitle } from '../../components
 import { ageFromDob, formatDobInput, Gender, Units, useOnboarding } from '../../state/onboarding';
 import { useSession } from '../../state/session';
 import { useSubmit } from '../../state/useSubmit';
-import { dobToIso, HEIGHT_RANGE_IN, parseHeight, parseWeight, WEIGHT_RANGE_LB } from '../../state/units';
+import { dobProblem, dobToIso, formatHeightInput, formatWeightInput, HEIGHT_RANGE_IN, parseHeight, parseWeight, WEIGHT_RANGE_LB } from '../../state/units';
 import { AlertTriangleSm, Calendar, ChevronDown, Ruler, Scale, ShieldGold, User } from '../../assets/icons';
 
 type Props = NativeStackScreenProps<RootStackParamList, 'AthleteProfile'>;
@@ -25,9 +25,10 @@ export default function AthleteProfileScreen({ navigation }: Props) {
   const back = useStepBack('AthleteProfile');
   const { state, update } = useOnboarding();
   const age = ageFromDob(state.dob);
-  const ageError = age != null && (age < MIN_AGE || age > MAX_AGE);
+  // A bad month or day is said at once; the age limit once the date is complete.
+  const dobError = dobProblem(state.dob) ?? (age != null && (age < MIN_AGE || age > MAX_AGE) ? 'AthleteOpCenter is for athletes aged 14–18.' : null);
   const imperial = state.units === 'imperial';
-  const canContinue = state.name.trim().length > 0 && age != null && !ageError && !!state.height && !!state.weight;
+  const canContinue = state.name.trim().length > 0 && age != null && !dobError && !!state.height && !!state.weight;
   const session = useSession();
   const { busy, error, setError, submit } = useSubmit();
 
@@ -91,10 +92,10 @@ export default function AthleteProfileScreen({ navigation }: Props) {
         gap={8}
       />
       <View style={s.errorRow}>
-        {ageError ? (
+        {dobError ? (
           <>
             <AlertTriangleSm width={13} height={13} />
-            <Text style={s.errorText}>AthleteOpCenter is for athletes aged 14–18.</Text>
+            <Text style={[s.errorText, { flexShrink: 1 }]}>{dobError}</Text>
           </>
         ) : null}
       </View>
@@ -117,7 +118,8 @@ export default function AthleteProfileScreen({ navigation }: Props) {
             icon={Ruler}
             placeholder={imperial ? '5 ft 8 in' : '173 cm'}
             value={state.height}
-            onChangeText={(height) => update({ height })}
+            onChangeText={(height) => update({ height: formatHeightInput(height, state.height, state.units) })}
+            keyboardType="number-pad"
             gap={14}
           />
         </View>
@@ -127,7 +129,7 @@ export default function AthleteProfileScreen({ navigation }: Props) {
             icon={Scale}
             placeholder={imperial ? '150 lb' : '68 kg'}
             value={state.weight}
-            onChangeText={(weight) => update({ weight })}
+            onChangeText={(weight) => update({ weight: formatWeightInput(weight, state.weight, state.units) })}
             keyboardType="decimal-pad"
             gap={14}
           />

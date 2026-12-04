@@ -53,11 +53,11 @@ export const api = {
   putEvent: (id: string, event: ApiEventInput) => request<ApiEvent>(`/v1/calendar/events/${encodeURIComponent(id)}`, { method: 'PUT', body: event }),
   deleteEvent: (id: string) => request<void>(`/v1/calendar/events/${encodeURIComponent(id)}`, { method: 'DELETE' }),
 
-  /** Practice plans for the athlete's sport (their position's first) and their active plan. */
+  /** Practice plans for the athlete's sport (their position's first) and the ones they're running. */
   skills: () => request<SkillsOverview>('/v1/skills'),
-  /** Starts or changes the plan; its sessions are added to the calendar. */
+  /** Starts or changes a plan; its sessions are added to the calendar. Other plans keep running. */
   saveSkillPlan: (plan: SkillPlanInput) => request<{ plan: ActiveSkillPlan; added: number }>('/v1/skills/plan', { method: 'PUT', body: plan }),
-  stopSkillPlan: () => request<void>('/v1/skills/plan', { method: 'DELETE' }),
+  stopSkillPlan: (templateId: string) => request<void>(`/v1/skills/plan/${encodeURIComponent(templateId)}`, { method: 'DELETE' }),
 
   /** PRs, stats and history from finished workouts. */
   progress: () => request<ProgressOverview>('/v1/progress'),

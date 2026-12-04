@@ -32,8 +32,6 @@ import {
   DumbbellSm,
   PlayDark,
   Settings,
-  TrendFlat,
-  TrendUp,
   Trophy,
   TrophySm,
 } from '../../assets/icons';
@@ -58,7 +56,6 @@ const BLOCK_LABEL: Record<string, string> = {
   retest: '3RM Re-Test',
 };
 
-const ENV_LABEL = { full: 'Full Gym', home: 'Home Gym', bodyweight: 'Bodyweight' } as const;
 
 // Sample data until the nutrition API exists.
 const MEALS = [
@@ -79,9 +76,10 @@ function greeting(d: Date) {
 
 export default function DashboardScreen({ navigation }: Props) {
   const { state: profile } = useOnboarding();
-  // The top 3 records (★ lifts first), from finished workouts.
+  // The last 7 days' training volume, and 3RMs recorded lately, from finished workouts.
   const progress = useProgress();
-  const topPrs = (progress.overview?.prs ?? []).slice(0, 3);
+  const days = progress.overview?.days ?? [];
+  const recent3rm = progress.overview?.recentThreeRm ?? [];
   const session = useSession();
   const training = useTraining();
   const apiProfile = session.me?.profile;
@@ -96,9 +94,10 @@ export default function DashboardScreen({ navigation }: Props) {
   // Opened but never trained counts as not started.
   const inProgress = todayDay?.session?.status === 'in_progress' && hasWork(todayDay.session);
   const completed = todayDay?.session?.status === 'completed';
-  // Finished today: it can be continued until midnight ("Resume" once continuing).
+  // Finished today with exercises left: it can be continued until midnight ("Resume" once continuing).
   const continuable = canContinue(todayDay?.session, training.today);
-  const continuing = continuable && !!todayDay?.session?.resumedAt;
+  // Still being continued (even with everything now ticked): it needs "Finish workout" again.
+  const continuing = todayDay?.session?.status === 'completed' && !!todayDay.session.resumedAt;
 
   // Today's workout: the provider caches it, and reloads it when the active sport changes.
   const { load, today } = training;
@@ -280,6 +279,12 @@ export default function DashboardScreen({ navigation }: Props) {
           </Card>
         ) : null}
 
+        {training.syncError ? (
+          <Pressable onPress={training.clearSyncError} style={[s.note, { borderColor: colors.dangerText }]}>
+            <Text style={s.noteText}>{`Part of your workout couldn’t be saved (${training.syncError}). Tap to dismiss.`}</Text>
+          </Pressable>
+        ) : null}
+
         {note || autoClosed.length ? (
           <View style={s.note}>
             <CheckGreenSm width={14} height={14} />
@@ -357,7 +362,7 @@ export default function DashboardScreen({ navigation }: Props) {
           <View style={[s.rowBetween, { flexWrap: 'wrap', columnGap: 8, rowGap: 4 }]}>
             <Text style={s.eyebrow}>{`${WEEKDAYS[parseKey(training.today).getDay()]} · Today’s workout`}</Text>
             <Text style={s.meta}>
-              {BLOCK_LABEL[apiProfile?.program.currentBlock ?? 'foundation']} · {ENV_LABEL[apiProfile?.environment ?? 'full']}
+              {BLOCK_LABEL[apiProfile?.program.currentBlock ?? 'foundation']}
             </Text>
           </View>
           {plan ? (
@@ -447,21 +452,31 @@ export default function DashboardScreen({ navigation }: Props) {
           <View style={s.rowBetween}>
             <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
               <Trophy width={18} height={18} />
-              <Text style={s.cardTitle}>PR Board</Text>
+              <Text style={s.cardTitle}>PR Board · Volume</Text>
             </View>
             <LinkText onPress={() => navigation.navigate('ProgressTab')}>All</LinkText>
           </View>
           <View style={{ paddingTop: 6 }}>
-            {!topPrs.length ? <Text style={[s.prLift, { color: colors.textMuted }]}>Log weights in your workouts to see your records here.</Text> : null}
-            {topPrs.map((pr) => (
-              <View key={pr.key} style={s.prRow}>
-                <Text style={[s.prLift, { flex: 1 }]} numberOfLines={1}>
-                  {pr.name} {pr.threeRm ? '3RM' : 'best'}
+            {recent3rm.length ? (
+              <View style={s.rmNote}>
+                <Text style={s.rmBadgeText}>3RM</Text>
+                <Text style={s.rmText} numberOfLines={2}>
+                  {`New in the last 2 weeks: ${recent3rm.slice(0, 2).map((r) => `${r.name} ${r.weight} lb`).join(', ')}${recent3rm.length > 2 ? ` +${recent3rm.length - 2} more` : ''}`}
                 </Text>
-                <View style={s.prValue}>
-                  <Text style={s.prNum}>{pr.threeRm?.weight ?? pr.weight} lb</Text>
-                  {pr.trend === 'up' ? <TrendUp width={15} height={15} /> : <TrendFlat width={15} height={15} />}
-                </View>
+              </View>
+            ) : null}
+            {!days.length ? <Text style={[s.prLift, { color: colors.textMuted }]}>{progress.loading ? 'Loading your volume…' : 'Finish a workout to see your daily volume here.'}</Text> : null}
+            {days.map((d, i) => (
+              <View key={d.date} style={s.prRow}>
+                <Text style={[s.prLift, { flex: 1 }]} numberOfLines={1}>
+                  {i === 0 ? 'Today' : parseKey(d.date).toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric' })}
+                </Text>
+                {d.threeRm.length ? (
+                  <View style={s.rmBadge}>
+                    <Text style={s.rmBadgeText}>3RM</Text>
+                  </View>
+                ) : null}
+                <Text style={d.volume ? s.prNum : s.rest}>{d.volume ? `${d.volume.toLocaleString('en-US')} lb` : d.workouts ? 'Done · no weights' : 'No workout'}</Text>
               </View>
             ))}
           </View>
@@ -495,6 +510,11 @@ export default function DashboardScreen({ navigation }: Props) {
 const WEEKDAYS = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
 
 const s = StyleSheet.create({
+  rest: { fontFamily: fonts.regular, fontSize: 13, color: colors.textHint },
+  rmBadge: { paddingHorizontal: 7, paddingVertical: 1, marginRight: 8, borderRadius: 8, borderWidth: 1, borderColor: colors.gold, backgroundColor: colors.goldTint },
+  rmBadgeText: { fontFamily: fonts.extrabold, fontSize: 10, letterSpacing: 0.5, color: colors.gold },
+  rmNote: { flexDirection: 'row', alignItems: 'center', gap: 8, paddingBottom: 6 },
+  rmText: { flex: 1, fontFamily: fonts.regular, fontSize: 13, color: colors.textWarm },
   screen: { flex: 1, backgroundColor: colors.bg },
   body: { paddingTop: 4, paddingHorizontal: 20, paddingBottom: 20, gap: 10 },
   section: { paddingHorizontal: 16, paddingVertical: 14 },
@@ -620,6 +640,5 @@ const s = StyleSheet.create({
 
   prRow: { height: 34, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
   prLift: { fontFamily: fonts.regular, fontSize: 14, color: colors.textMuted },
-  prValue: { flexDirection: 'row', alignItems: 'center', gap: 6 },
   prNum: { fontFamily: fonts.bold, fontSize: 14, color: colors.text },
 });

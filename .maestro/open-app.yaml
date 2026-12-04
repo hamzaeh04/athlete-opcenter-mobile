@@ -9,7 +9,7 @@ appId: host.exp.Exponent
     stopApp: true
 # Open the dev server by its link (Expo Go's start-screen list is unreliable).
 # Change the address if your Mac's changes: it's the "Metro waiting on" address.
-- openLink: 'exp://192.168.64.151:8081'
+- openLink: 'exp://127.0.0.1:8081'
 - runFlow:
     when:
       visible: 'Open'

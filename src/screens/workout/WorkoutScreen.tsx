@@ -3,16 +3,15 @@ import { ActivityIndicator, Alert, Keyboard, Pressable, StyleSheet, Text, View }
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 
 import type { RootStackParamList } from '../../navigation/types';
-import type { Environment, PlannedSection, Session, SessionSummary } from '../../api/workoutTypes';
+import type { PlannedSection, Session, SessionSummary } from '../../api/workoutTypes';
 import { colors, fonts, radii } from '../../theme';
 import { FormError, OutlineButton, PrimaryButton } from '../../components/ui';
 import { AppScreen, Card, LinkText } from '../../components/app';
-import { Segmented } from '../../components/onboarding';
 import { ItemCard } from '../../components/workout/ItemCard';
 import { RestTimer } from '../../components/workout/RestTimer';
 import { SkeletonCard } from '../../components/Skeleton';
 import { animateLayout, haptic, useDelayedFlag } from '../../ux/feedback';
-import { useSession, errorMessage } from '../../state/session';
+import { errorMessage } from '../../state/session';
 import { useTraining, type RestState } from '../../state/training';
 import { canContinue, hasWork, progressOf, summarize } from '../../sync/summary';
 import { canEdit } from '../../sync/reducer';
@@ -26,8 +25,6 @@ const startLabel = (date: string) =>
 
 export default function WorkoutScreen({ navigation, route }: Props) {
   const training = useTraining();
-  const { me, updateProfile } = useSession();
-  const profile = me?.profile;
   // Fixed when the screen opens: a workout that runs past midnight stays on the day it began.
   const [date] = useState(() => route.params?.date ?? training.today);
   const day = training.days[date];
@@ -74,8 +71,8 @@ export default function WorkoutScreen({ navigation, route }: Props) {
     if (!day || session || started.current === date) return;
     if (!bonus || !day.restDay) return;
     started.current = date;
-    training.dispatch(date, { type: 'session.start', environment: plan?.environment ?? profile?.environment ?? 'full', bonus: day.restDay || undefined });
-  }, [day, session, plan, date, bonus, profile?.environment, training]);
+    training.dispatch(date, { type: 'session.start', environment: plan?.environment ?? 'full', bonus: day.restDay || undefined });
+  }, [day, session, plan, date, bonus, training]);
 
   const warmupDone = useMemo(() => {
     const warmup = plan?.sections.find((s) => s.key === 'warmup');
@@ -130,19 +127,11 @@ export default function WorkoutScreen({ navigation, route }: Props) {
   const continuing = finished && !!session?.resumedAt;
   // A finished workout opens view-only; "Edit" (for 7 days) unlocks corrections.
   const completed = finished && !editing && !continuing;
-  // Finished today: "Resume workout" picks it back up (until midnight).
+  // Finished today with exercises left: "Resume workout" picks it back up (until midnight).
   const resumable = completed && canContinue(session, training.today);
   const notToday = date !== training.today;
   // Where the athlete is in the cycle (the server's view; the offline pack's when offline).
   const phase = day?.program ?? null;
-
-  const setEnvironment = (environment: Environment) => {
-    if (finished) return;
-    animateLayout();
-    training.dispatch(date, { type: 'session.environment', environment });
-    // Remembered for the next workouts too.
-    updateProfile({ environment }).catch(() => undefined);
-  };
 
   const ask = (title: string, message: string, stay: string, go: string, destructive = false) =>
     new Promise<boolean>((resolve) =>
@@ -296,20 +285,6 @@ export default function WorkoutScreen({ navigation, route }: Props) {
         </View>
       ) : null}
 
-      {finished ? null : (
-      <Segmented<Environment>
-        height={32}
-        fontSize={13}
-        options={[
-          { value: 'full', label: 'Full Gym' },
-          { value: 'home', label: 'Home Gym' },
-          { value: 'bodyweight', label: 'Bodyweight' },
-        ]}
-        value={session?.environment ?? plan.environment}
-        onChange={setEnvironment}
-      />
-      )}
-
       {phase ? (
         <View style={s.phaseCard}>
           <Text style={s.phaseTitle}>
@@ -368,16 +343,16 @@ export default function WorkoutScreen({ navigation, route }: Props) {
               </View>
             </Pressable>
 
-            {expanded && locked ? (
-              <Text style={s.lockedText}>Complete your warm-up to unlock today’s lifts.</Text>
-            ) : expanded ? (
+            {/* Until the warm-up is done these blocks can be read (sets, rest, video) but not logged. */}
+            {expanded && locked ? <Text style={s.lockedText}>View only: complete your warm-up to log these.</Text> : null}
+            {expanded ? (
               section.items.map((item, i) => (
                 <ItemCard
                   key={item.key}
                   item={item}
                   state={session?.items[item.key]}
                   section={section.key}
-                  readOnly={completed}
+                  readOnly={completed || locked}
                   expanded={item.key === currentKey}
                   first={i === 0}
                   lastWeight={day?.lastWeights[session?.items[item.key]?.swappedTo?.exerciseId ?? item.exerciseId]}
@@ -441,7 +416,7 @@ export default function WorkoutScreen({ navigation, route }: Props) {
                     training.dispatch(date, { type: 'set.delete', itemKey: item.key, index, side });
                   }}
                   onSwap={
-                    (item.family ?? item.pattern) && section.key === 'lift' && !completed
+                    (item.family ?? item.pattern) && section.key === 'lift' && !completed && !locked
                       ? () => navigation.navigate('SwapExercise', { date, itemKey: item.key, exerciseId: item.exerciseId })
                       : undefined
                   }

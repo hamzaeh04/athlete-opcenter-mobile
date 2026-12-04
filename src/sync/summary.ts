@@ -36,14 +36,17 @@ export function breakBefore(session: Pick<Session, 'lastActivityAt' | 'completed
 }
 
 /**
- * Today's finished workout: Home offers "Review / Continue" and the workout a
- * "Resume workout" button, even when every exercise was done (to add more sets).
- * Only on the day itself; later days keep the 7-day "Edit" for corrections.
+ * Today's finished workout with exercises still left (not done or skipped): Home
+ * offers "Review / Continue" and the workout a "Resume workout" button. A fully
+ * finished workout is only "Review". Only on the day itself; later days keep the
+ * 7-day "Edit" for corrections.
  */
 export function canContinue(session: Session | null | undefined, today: string, now = new Date()): boolean {
   if (!session || session.status !== 'completed' || session.date !== today) return false;
   // Within the server's correction window (always true the same day, but the server checks it).
-  return !!session.completedAt && now.getTime() - Date.parse(session.completedAt) <= 7 * 86_400_000;
+  if (!session.completedAt || now.getTime() - Date.parse(session.completedAt) > 7 * 86_400_000) return false;
+  const { finished, total } = progressOf(session);
+  return finished < total;
 }
 
 /** Whether anything was logged, ticked, skipped or swapped (an untouched session is only a workout someone opened). */

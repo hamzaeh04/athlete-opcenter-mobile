@@ -1,0 +1,95 @@
+# Fix round: fully finished → only REVIEW (6); Home volume card with 3RM (11); PR board and
+# monthly trend (7, 9); Log metric (8); two practice plans at once (10).
+# Account with today's workout fully done (seed.mjs). Logged in already.
+appId: host.exp.Exponent
+---
+- runFlow: open-app.yaml
+- extendedWaitUntil:
+    visible: 'REVIEW'
+    timeout: 20000
+- assertNotVisible: 'REVIEW / CONTINUE'
+- takeScreenshot: home-review
+- swipe:
+    start: '50%,75%'
+    end: '50%,25%'
+    duration: 500
+- swipe:
+    start: '50%,75%'
+    end: '50%,25%'
+    duration: 500
+- extendedWaitUntil:
+    visible: '.*PR Board · Volume.*'
+    timeout: 10000
+- assertVisible: '.*New in the last 2 weeks.*'
+- takeScreenshot: home-volume
+- tapOn:
+    point: '90%,94%'
+- extendedWaitUntil:
+    visible: 'Rankings coming soon'
+    timeout: 20000
+- takeScreenshot: pr-board
+- tapOn: 'History'
+- extendedWaitUntil:
+    visible: 'Monthly PR trend'
+    timeout: 10000
+- takeScreenshot: history
+- tapOn: 'Sport Metrics'
+- tapOn: '.*Exit velocity.*'
+- waitForAnimationToEnd:
+    timeout: 5000
+- inputText: '71'
+- tapOn:
+    point: '12%,22%'
+- waitForAnimationToEnd:
+    timeout: 3000
+- scrollUntilVisible:
+    element: 'Save'
+- tapOn: 'Save'
+- extendedWaitUntil:
+    visible: '.*Exit velocity.*71 mph.*'
+    timeout: 10000
+- takeScreenshot: metric-saved
+# Two plans at once.
+- tapOn:
+    point: '50%,94%'
+- extendedWaitUntil:
+    visible: 'Skills practice plans'
+    timeout: 20000
+- swipe:
+    start: '50%,75%'
+    end: '50%,25%'
+    duration: 500
+- tapOn: 'Skills practice plans'
+- tapOn: '.*Windmill Mechanics & Speed.*'
+- tapOn: 'Add to calendar'
+- extendedWaitUntil:
+    visible: '.*Windmill Mechanics & Speed · Day.*'
+    timeout: 20000
+- swipe:
+    start: '50%,80%'
+    end: '50%,20%'
+    duration: 500
+- swipe:
+    start: '50%,80%'
+    end: '50%,20%'
+    duration: 500
+- tapOn: 'Skills practice plans'
+- tapOn: '.*Spin & Movement Pitches.*'
+- assertVisible: 'Add to calendar'
+- tapOn: 'Add to calendar'
+- extendedWaitUntil:
+    visible: '.*Windmill.*'
+    timeout: 20000
+- swipe:
+    start: '50%,80%'
+    end: '50%,20%'
+    duration: 500
+- swipe:
+    start: '50%,80%'
+    end: '50%,20%'
+    duration: 500
+- tapOn: 'Skills practice plans'
+- extendedWaitUntil:
+    visible: 'Active plans · 2'
+    timeout: 20000
+- takeScreenshot: two-plans

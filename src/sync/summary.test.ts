@@ -32,10 +32,10 @@ function session(over: Partial<Session> = {}, done = ['warmup:a']): Session {
   };
 }
 
-test('a workout finished today can be continued, with exercises left or all done', () => {
+test('a workout finished today can be continued only while exercises are left', () => {
   const evening = new Date('2026-12-03T20:00:00Z');
   assert.equal(canContinue(session(), today, evening), true);
-  assert.equal(canContinue(session({}, ['warmup:a', 'warmup:b']), today, evening), true);
+  assert.equal(canContinue(session({}, ['warmup:a', 'warmup:b']), today, evening), false);
 });
 
 test('not on another day, and not while it is still open', () => {

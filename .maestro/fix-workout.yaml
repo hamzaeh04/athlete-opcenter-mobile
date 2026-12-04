@@ -1,0 +1,26 @@
+# Fix round: no gym switcher (2) and locked blocks viewable but not actionable (5).
+#   maestro test -e EMAIL=qa.sim.fix1@example.com .maestro/fix-workout.yaml
+appId: host.exp.Exponent
+---
+- runFlow: login.yaml
+- assertNotVisible: '.*Full Gym.*'
+- takeScreenshot: home
+- tapOn:
+    id: 'home-workout-button'
+- extendedWaitUntil:
+    visible: 'Start workout'
+    timeout: 20000
+- assertNotVisible: 'Home Gym'
+- assertNotVisible: 'Bodyweight'
+- takeScreenshot: workout-no-switcher
+- scrollUntilVisible:
+    element: '.*LIFTING BLOCK.*'
+- swipe:
+    start: '50%,75%'
+    end: '50%,40%'
+    duration: 500
+- tapOn: '.*LIFTING BLOCK.*'
+- extendedWaitUntil:
+    visible: 'View only: complete your warm-up to log these.'
+    timeout: 10000
+- takeScreenshot: locked-lift-viewable

@@ -11,7 +11,7 @@ import { Goal, GOAL_LABEL, SPORTS, SportId, useOnboarding } from '../../state/on
 import { Scale, User } from '../../assets/icons';
 import { useSession } from '../../state/session';
 import { useSubmit } from '../../state/useSubmit';
-import { parseWeight, WEIGHT_RANGE_LB } from '../../state/units';
+import { formatWeightInput, parseWeight, WEIGHT_RANGE_LB } from '../../state/units';
 
 type Props = NativeStackScreenProps<RootStackParamList, 'EditProfile'>;
 
@@ -82,8 +82,9 @@ export default function EditProfileScreen({ navigation }: Props) {
           label="Weight"
           icon={Scale}
           value={draft.weight}
-          onChangeText={(weight) => setDraft((d) => ({ ...d, weight }))}
+          onChangeText={(weight) => setDraft((d) => ({ ...d, weight: formatWeightInput(weight, d.weight, state.units) }))}
           placeholder={state.units === 'imperial' ? '150 lb' : '68 kg'}
+          keyboardType="decimal-pad"
           gap={10}
         />
       </View>

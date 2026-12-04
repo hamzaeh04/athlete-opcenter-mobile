@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { AppState } from 'react-native';
 
-import { ApiError } from '../api/client';
+import { ApiError, isRetryable } from '../api/client';
 import { readJson, writeJson } from './storage';
 import { singleFlight } from './singleFlight';
 
@@ -15,6 +15,9 @@ export interface SyncedList<T extends { id: string }> {
   loading: boolean;
   /** The server couldn't be reached on the last try. */
   offline: boolean;
+  /** The server refused a change (it was not saved): its reason, until dismissed. */
+  rejected: string | null;
+  clearRejected: () => void;
   upsert: (item: T) => void;
   upsertMany: (items: T[]) => void;
   remove: (id: string) => void;
@@ -51,6 +54,7 @@ export function useSyncedList<T extends { id: string }>({
   const [pending, setPending] = useState(0);
   const [loading, setLoading] = useState(true);
   const [offline, setOffline] = useState(false);
+  const [rejected, setRejected] = useState<string | null>(null);
   const itemsRef = useRef<T[]>([]);
   const outbox = useRef<Op<T>[]>([]);
   const owner = useRef<string | null>(null);
@@ -98,12 +102,14 @@ export function useSyncedList<T extends { id: string }>({
         if (op.kind === 'put') await api.current.put(op.item);
         else await api.current.removeOne(op.id);
       } catch (error) {
-        // No connection, signed out or a server error: keep it for later.
-        if (!(error instanceof ApiError) || error.status === 0 || error.status === 401 || error.status >= 500) {
+        // No connection, signed out, busy or a server error: keep it for later.
+        if (isRetryable(error)) {
           setOffline(error instanceof ApiError && error.status === 0);
           throw error;
         }
-        // The server refused it (invalid): drop it, the next refresh shows the server's copy.
+        // The server refused it: drop it (it would block the queue), and say so.
+        const refused = error as ApiError;
+        setRejected(`${refused.message} (${refused.status})`);
       }
       outbox.current = outbox.current.slice(1);
       await persist();
@@ -198,7 +204,9 @@ export function useSyncedList<T extends { id: string }>({
     [queue],
   );
 
-  return { items, pending, loading, offline, upsert, upsertMany, remove, refresh };
+  const clearRejected = useCallback(() => setRejected(null), []);
+
+  return { items, pending, loading, offline, rejected, clearRejected, upsert, upsertMany, remove, refresh };
 }
 
 /** An id made on the phone, accepted by the API (6–64 letters, digits, - or _). */

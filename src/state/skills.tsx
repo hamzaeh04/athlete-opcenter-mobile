@@ -1,7 +1,7 @@
 import { createContext, ReactNode, useCallback, useContext, useEffect, useMemo, useState } from 'react';
 
 import { api } from '../api/endpoints';
-import type { SkillPlanInput, SkillsOverview, SkillTemplate } from '../api/m3Types';
+import type { ActiveSkillPlan, SkillPlanInput, SkillsOverview, SkillTemplate } from '../api/m3Types';
 import { readJson, writeJson } from '../sync/storage';
 import { useCalendar } from './calendar';
 import { useSession } from './session';
@@ -15,10 +15,12 @@ type Ctx = {
   error: string | null;
   template: (id: string) => SkillTemplate | undefined;
   refresh: () => Promise<void>;
-  /** Starts or changes the plan; the server adds its sessions to the calendar. Needs a connection. */
+  /** The plans running now. */
+  plans: ActiveSkillPlan[];
+  /** Starts or changes a plan; the server adds its sessions to the calendar. Needs a connection. */
   save: (plan: SkillPlanInput) => Promise<number>;
-  /** Stops the plan; its upcoming sessions are removed. */
-  stop: () => Promise<void>;
+  /** Stops one plan; its upcoming sessions are removed. */
+  stop: (templateId: string) => Promise<void>;
 };
 
 const SkillsContext = createContext<Ctx | null>(null);
@@ -84,14 +86,18 @@ export function SkillsProvider({ children }: { children: ReactNode }) {
     },
     [refresh, refreshCalendar],
   );
-  const stop = useCallback(async () => {
-    await api.stopSkillPlan();
-    await Promise.all([refresh(), refreshCalendar()]);
-  }, [refresh, refreshCalendar]);
+  const stop = useCallback(
+    async (templateId: string) => {
+      await api.stopSkillPlan(templateId);
+      await Promise.all([refresh(), refreshCalendar()]);
+    },
+    [refresh, refreshCalendar],
+  );
 
   const value = useMemo<Ctx>(
     () => ({
       overview,
+      plans: overview?.plans ?? (overview?.plan ? [overview.plan] : []),
       loading,
       error,
       template: (id) => overview?.templates.find((t) => t.id === id),

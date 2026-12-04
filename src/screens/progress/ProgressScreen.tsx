@@ -44,7 +44,6 @@ const TABS: { id: ProgressTab; label: string }[] = [
   { id: 'history', label: 'History' },
 ];
 
-const ENV_LABEL = { full: 'Full Gym', home: 'Home Gym', bodyweight: 'Bodyweight' } as const;
 const BRACKET_LABEL = { junior: '14–15', intermediate: '16–17', senior: '18' } as const;
 
 /** "2026-12-02" → "Dec 2". */
@@ -180,7 +179,6 @@ function PRBoard({ overview }: { overview: ProgressOverview }) {
             <View key={pr.key} style={[s.session, i > 0 && s.divided]}>
               <Text style={[s.sessionText, { flex: 1 }]} numberOfLines={1}>
                 <Text style={{ color: colors.text }}>{pr.name}</Text>
-                {pr.environment !== 'full' ? ` · ${ENV_LABEL[pr.environment]}` : ''}
               </Text>
               <Text style={s.sessionMin}>
                 {pr.weight} lb{pr.trend === 'up' ? ' ↑' : ''}
@@ -200,7 +198,6 @@ function PRCard({ pr }: { pr: PersonalRecord }) {
     tested ? `3RM tested ${shortDate(tested.date)}` : `Best set ${shortDate(pr.date)}${pr.reps ? ` · ${pr.reps} reps` : ''}`,
     !tested && pr.previous ? `prev ${pr.previous} lb` : null,
     pr.bodyweightRatio ? `${pr.bodyweightRatio}× bodyweight` : null,
-    pr.environment !== 'full' ? ENV_LABEL[pr.environment] : null,
   ]
     .filter(Boolean)
     .join(' · ');
@@ -231,7 +228,7 @@ function PRCard({ pr }: { pr: PersonalRecord }) {
 }
 
 function Metrics({ overview, onLog }: { overview: ProgressOverview | null; onLog: (metric?: string) => void }) {
-  const { entries } = useProgress();
+  const { entries, metricError, clearMetricError, metricsPending } = useProgress();
   const sport = useSession().me?.profile?.activeSport;
   const defs = metricsFor(sport);
   const recent = overview?.history.recent ?? [];
@@ -240,6 +237,12 @@ function Metrics({ overview, onLog }: { overview: ProgressOverview | null; onLog
 
   return (
     <>
+      {metricError ? (
+        <Pressable onPress={clearMetricError} style={{ paddingBottom: 10 }}>
+          <FormError message={`A metric wasn’t saved: ${metricError}. Tap to dismiss.`} />
+        </Pressable>
+      ) : null}
+      {metricsPending ? <Text style={[s.caption, { paddingBottom: 10 }]}>{`${metricsPending} change${metricsPending === 1 ? '' : 's'} waiting to be sent.`}</Text> : null}
       <GlowCard style={s.insight}>
         <IconTile size={40} radius={12}>
           <TrendGold width={20} height={20} />
@@ -375,12 +378,15 @@ function StatTile({ icon, value, label }: { icon: React.ReactNode; value: string
   );
 }
 
-/** Months with no workout keep the last best (the line shows the record, not gaps). */
-function carried(values: (number | null)[]): number[] {
-  let last: number | null = null;
-  const out = values.map((v) => (last = v ?? last));
-  const first = out.find((v) => v != null) ?? 0;
-  return out.map((v) => v ?? first);
+/**
+ * The chart starts at the first month the lift was logged (nothing is drawn for
+ * months before it); a later month without it keeps the last best.
+ */
+function trendFrom(monthly: (number | null)[], months: string[]) {
+  const start = Math.max(0, monthly.findIndex((v) => v != null));
+  let last = monthly[start] ?? 0;
+  const values = monthly.slice(start).map((v) => (last = v ?? last));
+  return { values, months: months.slice(start), monthly: monthly.slice(start) };
 }
 
 function History({ overview }: { overview: ProgressOverview }) {
@@ -396,6 +402,7 @@ function History({ overview }: { overview: ProgressOverview }) {
     d.setMonth(d.getMonth() - 5 + i);
     return d.toLocaleDateString('en-US', { month: 'short' });
   });
+  const trend = lift ? trendFrom(lift.monthly, months) : null;
   const recent = overview.history.recent.slice(0, showAll ? 20 : 3);
 
   return (
@@ -437,16 +444,28 @@ function History({ overview }: { overview: ProgressOverview }) {
                 ),
               )}
             </View>
-            <View style={{ paddingTop: 12 }} onLayout={(e) => setWidth(e.nativeEvent.layout.width)}>
-              <TrendLine values={carried(lift.monthly)} width={width} />
-            </View>
-            <View style={[s.rowBetween, { paddingTop: 4 }]}>
-              {months.map((m, i) => (
-                <Text key={`${m}${i}`} style={s.caption}>
-                  {m}
-                </Text>
-              ))}
-            </View>
+            {trend && trend.values.length > 1 ? (
+              <>
+                <View style={{ paddingTop: 12 }} onLayout={(e) => setWidth(e.nativeEvent.layout.width)}>
+                  <TrendLine values={trend.values} width={width} />
+                </View>
+                <View style={[s.rowBetween, { paddingTop: 4 }]}>
+                  {trend.months.map((m, i) => (
+                    <View key={`${m}${i}`} style={{ alignItems: 'center' }}>
+                      <Text style={s.caption}>{m}</Text>
+                      <Text style={[s.caption, trend.monthly[i] != null && { fontFamily: fonts.bold, color: colors.text }]}>{trend.monthly[i] ?? '–'}</Text>
+                    </View>
+                  ))}
+                </View>
+                <Text style={[s.caption, { paddingTop: 6 }]}>{`Best ${lift.name} each month, lb.`}</Text>
+              </>
+            ) : (
+              // One month so far: a line would say nothing.
+              <View style={{ paddingTop: 14, paddingBottom: 4 }}>
+                <Text style={s.prNum}>{`${trend?.values[0] ?? lift.weight} lb`}</Text>
+                <Text style={s.caption}>{`Best ${lift.name} in ${trend?.months[0] ?? ''}. The trend line starts once you log it in another month.`}</Text>
+              </View>
+            )}
           </>
         ) : (
           <Text style={[s.caption, { paddingTop: 10 }]}>Your best lift each month shows here once you log weights.</Text>

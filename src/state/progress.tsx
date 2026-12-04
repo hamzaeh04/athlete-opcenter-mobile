@@ -51,6 +51,11 @@ type Ctx = {
   error: string | null;
   refresh: () => Promise<void>;
   entries: MetricEntry[];
+  /** A metric change the server refused: its reason. */
+  metricError: string | null;
+  clearMetricError: () => void;
+  /** Metric changes not sent yet (no connection). */
+  metricsPending: number;
   log: (e: MetricEntry) => void;
   removeEntry: (id: string) => void;
 };
@@ -112,11 +117,11 @@ export function ProgressProvider({ children }: { children: ReactNode }) {
     remove: (id) => api.deleteMetric(id),
     sort: byDate,
   });
-  const { items, upsert, remove } = metrics;
+  const { items, upsert, remove, rejected, clearRejected, pending } = metrics;
 
   const value = useMemo<Ctx>(
-    () => ({ overview, loading, error, refresh, entries: items, log: upsert, removeEntry: remove }),
-    [overview, loading, error, refresh, items, upsert, remove],
+    () => ({ overview, loading, error, refresh, entries: items, metricError: rejected, clearMetricError: clearRejected, metricsPending: pending, log: upsert, removeEntry: remove }),
+    [overview, loading, error, refresh, items, rejected, clearRejected, pending, upsert, remove],
   );
   return <ProgressContext.Provider value={value}>{children}</ProgressContext.Provider>;
 }
