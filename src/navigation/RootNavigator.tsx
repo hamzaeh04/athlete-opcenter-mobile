@@ -31,6 +31,7 @@ import SkillsScreen from '../screens/calendar/SkillsScreen';
 import PracticePlanScreen from '../screens/calendar/PracticePlanScreen';
 import ArmCareScreen from '../screens/calendar/ArmCareScreen';
 import ProgressScreen from '../screens/progress/ProgressScreen';
+import CustomMetricSheet from '../screens/progress/CustomMetricSheet';
 import LogMetricSheet from '../screens/progress/LogMetricSheet';
 import NutritionScreen from '../screens/nutrition/NutritionScreen';
 import AddFoodSheet from '../screens/nutrition/AddFoodSheet';
@@ -127,6 +128,7 @@ export default function RootNavigator({ initialRouteName }: { initialRouteName: 
         <Stack.Screen name="ArmCare" component={ArmCareScreen} />
         <Stack.Screen name="AddFood" component={AddFoodSheet} options={overlay} />
         <Stack.Screen name="LogMetric" component={LogMetricSheet} options={overlay} />
+        <Stack.Screen name="CustomMetric" component={CustomMetricSheet} options={overlay} />
         <Stack.Screen name="Settings" component={SettingsScreen} />
         <Stack.Screen name="EditProfile" component={EditProfileScreen} />
         <Stack.Screen name="ChangeSport" component={ChangeSportScreen} />

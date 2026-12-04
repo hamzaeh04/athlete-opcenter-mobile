@@ -56,6 +56,7 @@ export type RootStackParamList = {
   PracticePlan: { templateId: string };
   ArmCare: undefined;
   LogMetric: { metric?: string } | undefined;
+  CustomMetric: { id?: string } | undefined;
   AddFood: undefined;
 
   Settings: undefined;

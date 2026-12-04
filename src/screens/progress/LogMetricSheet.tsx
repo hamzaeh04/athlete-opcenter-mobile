@@ -10,8 +10,7 @@ import { FormError, OutlineButton, PrimaryButton } from '../../components/ui';
 import { IconSquare } from '../../components/app';
 import { Chip } from '../../components/onboarding';
 import { FieldLabel, InputField, PickerField } from '../../components/fields';
-import { MetricId, metricsFor, useProgress } from '../../state/progress';
-import { useSession } from '../../state/session';
+import { MetricId, useProgress } from '../../state/progress';
 import { dateKey, parseKey } from '../../state/calendar';
 import { newItemId } from '../../sync/syncedList';
 import { Calendar, CloseSm, Gauge, InfoMd } from '../../assets/icons';
@@ -20,9 +19,7 @@ type Props = NativeStackScreenProps<RootStackParamList, 'LogMetric'>;
 
 export default function LogMetricSheet({ navigation, route }: Props) {
   const insets = useSafeAreaInsets();
-  const { log, entries, removeEntry } = useProgress();
-  const sport = useSession().me?.profile?.activeSport;
-  const METRICS = metricsFor(sport);
+  const { log, entries, removeEntry, defs: METRICS, removeMetric } = useProgress();
   const [metric, setMetric] = useState<MetricId>(() => {
     const asked = route.params?.metric as MetricId | undefined;
     return METRICS.some((m) => m.id === asked) ? asked! : METRICS[0].id;
@@ -31,8 +28,9 @@ export default function LogMetricSheet({ navigation, route }: Props) {
   const [date, setDate] = useState(new Date());
   const [method, setMethod] = useState('');
   const [error, setError] = useState<string | null>(null);
-  const def = METRICS.find((m) => m.id === metric)!;
-  const past = entries.filter((e) => e.metric === metric).slice(-5).reverse();
+  // The first one, if the chosen metric was just deleted.
+  const def = METRICS.find((m) => m.id === metric) ?? METRICS[0];
+  const past = entries.filter((e) => e.metric === def.id).slice(-5).reverse();
 
   const save = () => {
     const n = Number(value);
@@ -44,7 +42,7 @@ export default function LogMetricSheet({ navigation, route }: Props) {
       setError('The date can’t be in the future.');
       return;
     }
-    log({ id: newItemId('met'), metric, value: n, date: dateKey(date), method: method.trim() || undefined });
+    log({ id: newItemId('met'), metric: def.id, value: n, date: dateKey(date), method: method.trim() || undefined });
     navigation.goBack();
   };
 
@@ -53,6 +51,22 @@ export default function LogMetricSheet({ navigation, route }: Props) {
       { text: 'Cancel', style: 'cancel' },
       { text: 'Delete', style: 'destructive', onPress: () => removeEntry(id) },
     ]);
+
+  const confirmDeleteMetric = () => {
+    const logged = entries.filter((e) => e.metric === def.id).length;
+    const values = logged ? ` and its ${logged} logged value${logged === 1 ? '' : 's'}` : '';
+    Alert.alert('Delete this metric?', `“${def.name}”${values} will be removed. This can’t be undone.`, [
+      { text: 'Cancel', style: 'cancel' },
+      {
+        text: 'Delete',
+        style: 'destructive',
+        onPress: () => {
+          removeMetric(def.id);
+          navigation.goBack();
+        },
+      },
+    ]);
+  };
 
   const isToday = date.toDateString() === new Date().toDateString();
 
@@ -72,9 +86,20 @@ export default function LogMetricSheet({ navigation, route }: Props) {
           </View>
           <View style={s.chips}>
             {METRICS.map((m) => (
-              <Chip key={m.id} label={m.name} selected={m.id === metric} onPress={() => setMetric(m.id)} />
+              <Chip key={m.id} label={m.name} selected={m.id === def.id} onPress={() => setMetric(m.id)} />
             ))}
+            <Chip label="+ New" dashed onPress={() => navigation.replace('CustomMetric')} />
           </View>
+          {def.custom ? (
+            <View style={s.manage}>
+              <Pressable onPress={() => navigation.navigate('CustomMetric', { id: def.id })} hitSlop={8}>
+                <Text style={s.rename}>Rename</Text>
+              </Pressable>
+              <Pressable onPress={confirmDeleteMetric} hitSlop={8}>
+                <Text style={s.entryDelete}>Delete metric</Text>
+              </Pressable>
+            </View>
+          ) : null}
 
           <View style={{ paddingTop: 16 }}>
             <FieldLabel>Value</FieldLabel>
@@ -179,6 +204,8 @@ const s = StyleSheet.create({
   },
   valueInput: { flex: 1, height: '100%', fontFamily: fonts.regular, fontSize: 16, color: colors.text, padding: 0 },
   unit: { fontFamily: fonts.bold, fontSize: 15, color: colors.gold },
+  manage: { flexDirection: 'row', gap: 20, paddingTop: 12 },
+  rename: { fontFamily: fonts.bold, fontSize: 14, color: colors.gold },
   entry: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingVertical: 10, borderTopWidth: 1, borderTopColor: colors.divider },
   entryText: { flex: 1, fontFamily: fonts.semibold, fontSize: 14, color: colors.text },
   entryMethod: { fontFamily: fonts.regular, color: colors.textCaption },

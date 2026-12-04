@@ -2,7 +2,7 @@ import { request } from './client';
 import type { TokenPair } from './tokens';
 import type { ApiProfile, ApiSport, Me, ProfilePatch } from './types';
 import type { FoodItem, FoodSearch, NutritionGuide } from './nutritionTypes';
-import type { ApiEvent, ApiEventInput, ApiMetricEntry, ProgressOverview, SkillPlanInput, SkillsOverview, ActiveSkillPlan } from './m3Types';
+import type { ApiCustomMetric, ApiEvent, ApiEventInput, ApiMetricEntry, ProgressOverview, SkillPlanInput, SkillsOverview, ActiveSkillPlan } from './m3Types';
 import type { ArmCareItem, Environment, FormVideo, Mutation, SwapOption, SyncResponse, UpcomingPack, WorkoutDay } from './workoutTypes';
 
 /** One function per API route the app calls (backend/README.md lists them). */
@@ -61,6 +61,9 @@ export const api = {
 
   /** PRs, stats and history from finished workouts. */
   progress: () => request<ProgressOverview>('/v1/progress'),
+  customMetrics: () => request<ApiCustomMetric[]>('/v1/progress/custom-metrics'),
+  putCustomMetric: ({ id, ...metric }: ApiCustomMetric) => request<ApiCustomMetric>(`/v1/progress/custom-metrics/${encodeURIComponent(id)}`, { method: 'PUT', body: metric }),
+  deleteCustomMetric: (id: string) => request<void>(`/v1/progress/custom-metrics/${encodeURIComponent(id)}`, { method: 'DELETE' }),
   metrics: () => request<ApiMetricEntry[]>('/v1/progress/metrics'),
   putMetric: ({ id, ...entry }: ApiMetricEntry) => request<ApiMetricEntry>(`/v1/progress/metrics/${encodeURIComponent(id)}`, { method: 'PUT', body: entry }),
   deleteMetric: (id: string) => request<void>(`/v1/progress/metrics/${encodeURIComponent(id)}`, { method: 'DELETE' }),

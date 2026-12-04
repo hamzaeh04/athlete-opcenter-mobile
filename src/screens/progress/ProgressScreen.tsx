@@ -8,14 +8,13 @@ import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 
 import type { MainTabParamList, RootStackParamList } from '../../navigation/types';
 import { colors, fonts, goldDiagonal, radii } from '../../theme';
-import { FormError, PrimaryButton } from '../../components/ui';
+import { FormError, OutlineButton, PrimaryButton } from '../../components/ui';
 import { Card, GlowCard, LinkText } from '../../components/app';
 import { IconTile, Segmented } from '../../components/onboarding';
 import { Bars, Ring, Sparkline, TrendLine } from '../../components/charts';
 import { SPORTS, SportId } from '../../state/onboarding';
 import { parseKey } from '../../state/calendar';
-import { useSession } from '../../state/session';
-import { insightFrom, metricsFor, TIERS, trendOf, useProgress } from '../../state/progress';
+import { insightFrom, TIERS, trendOf, useProgress } from '../../state/progress';
 import type { PersonalRecord, ProgressOverview, RangeStats } from '../../api/m3Types';
 import {
   ArrowRight18,
@@ -101,7 +100,7 @@ export default function ProgressScreen({ navigation, route }: Props) {
         }
       >
         {tab === 'metrics' ? (
-          <Metrics overview={overview} onLog={(metric) => navigation.navigate('LogMetric', { metric })} />
+          <Metrics overview={overview} onLog={(metric) => navigation.navigate('LogMetric', { metric })} onAdd={() => navigation.navigate('CustomMetric')} />
         ) : !overview ? (
           loading ? (
             <ActivityIndicator color={colors.gold} style={{ paddingTop: 40 }} />
@@ -227,10 +226,8 @@ function PRCard({ pr }: { pr: PersonalRecord }) {
   );
 }
 
-function Metrics({ overview, onLog }: { overview: ProgressOverview | null; onLog: (metric?: string) => void }) {
-  const { entries, metricError, clearMetricError, metricsPending } = useProgress();
-  const sport = useSession().me?.profile?.activeSport;
-  const defs = metricsFor(sport);
+function Metrics({ overview, onLog, onAdd }: { overview: ProgressOverview | null; onLog: (metric?: string) => void; onAdd: () => void }) {
+  const { entries, defs, metricError, clearMetricError, metricsPending } = useProgress();
   const recent = overview?.history.recent ?? [];
   const insight = insightFrom(entries, defs, (since) => recent.filter((r) => r.date >= since).length);
   const capped = insight && recent.length >= 20 && recent[recent.length - 1].date >= insight.since;
@@ -298,6 +295,9 @@ function Metrics({ overview, onLog }: { overview: ProgressOverview | null; onLog
 
       <View style={{ paddingTop: 14 }}>
         <PrimaryButton label="Log metric" leadingIcon={PlusDark} onPress={() => onLog()} />
+        <View style={{ paddingTop: 10 }}>
+          <OutlineButton label="Add your own metric" onPress={onAdd} />
+        </View>
       </View>
     </>
   );

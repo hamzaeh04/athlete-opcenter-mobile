@@ -126,7 +126,19 @@ export interface ProgressOverview {
   };
 }
 
-export type MetricId = 'bat' | 'exit' | 'pitch' | 'throw' | 'dash60' | 'pop' | 'sprint30' | 'vertical' | 'broad';
+export type BuiltInMetricId = 'bat' | 'exit' | 'pitch' | 'throw' | 'dash60' | 'pop' | 'sprint30' | 'vertical' | 'broad';
+/** A built-in metric, or one the athlete added ("cm-…"). */
+export type MetricId = BuiltInMetricId | `cm-${string}`;
+
+export const METRIC_UNITS = ['mph', 'km/h', 's', 'in', 'cm', 'ft', 'lb', 'kg', 'reps'] as const;
+export type MetricUnit = (typeof METRIC_UNITS)[number];
+
+export interface ApiCustomMetric {
+  id: `cm-${string}`;
+  name: string;
+  unit: MetricUnit;
+  lowerIsBetter: boolean;
+}
 
 export interface ApiMetricEntry {
   id: string;

@@ -1,7 +1,7 @@
 import { createContext, ReactNode, useCallback, useContext, useEffect, useMemo, useState } from 'react';
 
 import { api } from '../api/endpoints';
-import type { ApiMetricEntry, MetricId, ProgressOverview } from '../api/m3Types';
+import type { ApiCustomMetric, ApiMetricEntry, MetricId, MetricUnit, ProgressOverview } from '../api/m3Types';
 import { readJson, writeJson } from '../sync/storage';
 import { useSyncedList } from '../sync/syncedList';
 import { useSession } from './session';
@@ -11,10 +11,12 @@ export type { MetricId };
 export type MetricDef = {
   id: MetricId;
   name: string;
-  unit: 'mph' | 's' | 'in';
+  unit: MetricUnit;
   /** Lower is better for timed metrics. */
   lowerIsBetter?: boolean;
   sports: ('baseball' | 'softball' | 'soccer')[];
+  /** Added by the athlete: shown for every sport, and can be renamed or deleted. */
+  custom?: boolean;
 };
 
 const DIAMOND = ['baseball', 'softball'] as MetricDef['sports'];
@@ -41,6 +43,7 @@ export type MetricEntry = { id: string; metric: MetricId; value: number; date: s
 export const TIERS = ['Below', 'Avg', 'Above', 'Top 25', 'Top 15', 'Top 10'] as const;
 
 const byDate = (a: MetricEntry, b: MetricEntry) => a.date.localeCompare(b.date);
+const byId = (a: ApiCustomMetric, b: ApiCustomMetric) => a.id.localeCompare(b.id);
 const fromApi = (m: ApiMetricEntry): MetricEntry => ({ id: m.id, metric: m.metric, value: m.value, date: m.date, method: m.method ?? undefined });
 const toApi = (m: MetricEntry): ApiMetricEntry => ({ id: m.id, metric: m.metric, value: m.value, date: m.date, method: m.method ?? null });
 
@@ -51,6 +54,12 @@ type Ctx = {
   error: string | null;
   refresh: () => Promise<void>;
   entries: MetricEntry[];
+  /** The metrics shown: the sport's built-in ones, then the athlete's own. */
+  defs: MetricDef[];
+  /** Adds one of the athlete's own metrics, or renames it. */
+  saveMetric: (m: ApiCustomMetric) => void;
+  /** Deletes one of the athlete's own metrics and its logged values. */
+  removeMetric: (id: string) => void;
   /** A metric change the server refused: its reason. */
   metricError: string | null;
   clearMetricError: () => void;
@@ -117,11 +126,32 @@ export function ProgressProvider({ children }: { children: ReactNode }) {
     remove: (id) => api.deleteMetric(id),
     sort: byDate,
   });
-  const { items, upsert, remove, rejected, clearRejected, pending } = metrics;
+  const { items, upsert, remove } = metrics;
+  // Ids start with the time they were made, so this is the order they were added in.
+  const own = useSyncedList<ApiCustomMetric>({
+    name: 'customMetrics',
+    userId,
+    ready,
+    fetchAll: api.customMetrics,
+    put: api.putCustomMetric,
+    remove: (id) => api.deleteCustomMetric(id),
+    sort: byId,
+  });
+  const { items: ownItems, upsert: saveMetric, remove: removeMetric } = own;
+  const sport = me?.profile?.activeSport;
+  const defs = useMemo<MetricDef[]>(() => [...metricsFor(sport), ...ownItems.map((m) => ({ ...m, sports: [], custom: true }))], [sport, ownItems]);
+  const rejected = metrics.rejected ?? own.rejected;
+  const pending = metrics.pending + own.pending;
+  const clearMetrics = metrics.clearRejected;
+  const clearOwn = own.clearRejected;
+  const clearRejected = useCallback(() => {
+    clearMetrics();
+    clearOwn();
+  }, [clearMetrics, clearOwn]);
 
   const value = useMemo<Ctx>(
-    () => ({ overview, loading, error, refresh, entries: items, metricError: rejected, clearMetricError: clearRejected, metricsPending: pending, log: upsert, removeEntry: remove }),
-    [overview, loading, error, refresh, items, rejected, clearRejected, pending, upsert, remove],
+    () => ({ overview, loading, error, refresh, entries: items, defs, saveMetric, removeMetric, metricError: rejected, clearMetricError: clearRejected, metricsPending: pending, log: upsert, removeEntry: remove }),
+    [overview, loading, error, refresh, items, defs, saveMetric, removeMetric, rejected, clearRejected, pending, upsert, remove],
   );
   return <ProgressContext.Provider value={value}>{children}</ProgressContext.Provider>;
 }
@@ -136,7 +166,7 @@ export function trendOf(def: MetricDef, values: number[]): 'up' | 'flat' | 'down
   if (values.length < 2) return 'flat';
   const delta = values[values.length - 1] - values[values.length - 2];
   const better = def.lowerIsBetter ? -delta : delta;
-  if (Math.abs(delta) < 0.5 && def.unit === 'mph') return 'flat';
+  if (Math.abs(delta) < 0.5 && (def.unit === 'mph' || def.unit === 'km/h')) return 'flat';
   if (better > 0) return 'up';
   if (better < 0) return 'down';
   return 'flat';
