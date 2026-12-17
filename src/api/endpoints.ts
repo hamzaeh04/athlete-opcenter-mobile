@@ -1,6 +1,6 @@
 import { request } from './client';
-import type { ApiProfile, ApiSport, Me, ProfilePatch } from './types';
-import type { FoodItem, FoodSearch, NutritionGuide } from './nutritionTypes';
+import type { ApiBilling, ApiInboxItem, ApiNotificationPrefs, ApiProfile, ApiSport, Me, ProfilePatch } from './types';
+import type { ApiFoodLogEntry, ApiFoodLogInput, FoodItem, FoodSearch, NutritionGuide } from './nutritionTypes';
 import type { ApiCustomMetric, ApiEvent, ApiEventInput, ApiMetricEntry, ProgressOverview, SkillPlanInput, SkillsOverview, ActiveSkillPlan } from './m3Types';
 import type { ArmCareItem, Environment, FormVideo, Mutation, SwapOption, SyncResponse, UpcomingPack, WorkoutDay } from './workoutTypes';
 
@@ -19,6 +19,18 @@ export const api = {
   updateProfile: (patch: ProfilePatch) => request<ApiProfile>('/v1/me/profile', { method: 'PATCH', body: patch }),
   completeOnboarding: () => request<{ profile: ApiProfile; buildSteps: string[] }>('/v1/me/onboarding/complete', { method: 'POST' }),
 
+  /** Settings → Notifications; only the switches sent change. */
+  updateNotifications: (patch: Partial<ApiNotificationPrefs>) => request<ApiNotificationPrefs>('/v1/me/notifications', { method: 'PUT', body: patch }),
+  registerDevice: (token: string, platform: 'ios' | 'android') => request<{ devices: number }>('/v1/me/devices', { method: 'POST', body: { token, platform } }),
+  removeDevice: (token: string) => request<{ devices: number }>('/v1/me/devices', { method: 'DELETE', body: { token } }),
+  /** Needs a sign-in within the last 5 minutes (403 `reauth_required` otherwise). */
+  scheduleDeletion: () => request<{ requestedAt: string; purgeAt: string }>('/v1/me/deletion', { method: 'POST' }),
+  cancelDeletion: () => request<void>('/v1/me/deletion', { method: 'DELETE' }),
+  inbox: () => request<{ items: ApiInboxItem[]; unread: number }>('/v1/me/inbox'),
+  markInboxRead: (ids: string[] | 'all') => request<{ updated: number }>('/v1/me/inbox/read', { method: 'POST', body: { ids } }),
+  /** After a purchase or restore: the API asks RevenueCat and stores the result. */
+  syncBilling: () => request<ApiBilling>('/v1/billing/sync', { method: 'POST' }),
+
   workoutToday: (environment?: Environment) => request<WorkoutDay>(`/v1/workouts/today${environment ? `?environment=${environment}` : ''}`),
   workoutDay: (date: string, environment?: Environment) =>
     request<WorkoutDay>(`/v1/workouts/${date}${environment ? `?environment=${environment}` : ''}`),
@@ -32,6 +44,10 @@ export const api = {
   foodSearch: (query: string) => request<FoodSearch>(`/v1/nutrition/foods?query=${encodeURIComponent(query)}`),
   /** One food's macros for an amount (default 100 g). */
   food: (id: number, amount = 100) => request<FoodItem>(`/v1/nutrition/foods/${id}?amount=${amount}&unit=g`),
+  /** What the athlete logged eating (the last 30 days). */
+  foodLog: () => request<ApiFoodLogEntry[]>('/v1/nutrition/log'),
+  putFoodLog: (id: string, entry: ApiFoodLogInput) => request<ApiFoodLogEntry>(`/v1/nutrition/log/${encodeURIComponent(id)}`, { method: 'PUT', body: entry }),
+  deleteFoodLog: (id: string) => request<void>(`/v1/nutrition/log/${encodeURIComponent(id)}`, { method: 'DELETE' }),
   exerciseVideo: (exerciseId: string, gender: 'male' | 'female') =>
     request<FormVideo>(`/v1/exercises/${encodeURIComponent(exerciseId)}/video?gender=${gender}`),
   armCare: (sport: string) => request<ArmCareItem[]>(`/v1/arm-care?sport=${encodeURIComponent(sport)}`),

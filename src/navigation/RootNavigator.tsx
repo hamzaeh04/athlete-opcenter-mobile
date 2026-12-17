@@ -43,6 +43,8 @@ import PaywallScreen from '../screens/account/PaywallScreen';
 import DeleteAccountScreen from '../screens/account/DeleteAccountScreen';
 import DeletionScheduledScreen from '../screens/account/DeletionScheduledScreen';
 import ComingSoonScreen from '../screens/ComingSoonScreen';
+import InboxPeekSheet from '../screens/inbox/InboxPeekSheet';
+import InboxScreen from '../screens/inbox/InboxScreen';
 import { useSession } from '../state/session';
 
 const Stack = createNativeStackNavigator<RootStackParamList>();
@@ -56,6 +58,19 @@ const theme = {
 export const navigationRef = createNavigationContainerRef<RootStackParamList>();
 
 const AUTH_ROUTES: (keyof RootStackParamList)[] = ['Login', 'SignUp', 'ForgotPassword'];
+
+/** Where an athlete without a subscription can still go once the 7-day trial is over (everything else is the paywall). */
+const OPEN_WITHOUT_SUBSCRIPTION: (keyof RootStackParamList)[] = [
+  ...AUTH_ROUTES,
+  'VerifyEmail',
+  'ProgramBuild',
+  'Paywall',
+  'Subscription',
+  'Settings',
+  'Notifications',
+  'DeleteAccount',
+  'DeletionScheduled',
+];
 
 const overlay = { presentation: 'transparentModal', animation: 'fade', contentStyle: { backgroundColor: 'transparent' } } as const;
 
@@ -82,7 +97,10 @@ function MainTabs() {
 }
 
 export default function RootNavigator({ initialRouteName }: { initialRouteName: keyof RootStackParamList }) {
-  const { status } = useSession();
+  const { status, me } = useSession();
+  // Subscription required and none active (the trial never started, or it ended): the paywall, until they subscribe.
+  const locked =
+    status === 'signedIn' && !!me?.profile && !me.profile.deletion && me.profile.onboarding.nextStep === null && me.billing.premiumRequired && !me.billing.premium;
 
   // The session ended without the user asking (refresh token expired or revoked elsewhere).
   useEffect(() => {
@@ -91,8 +109,24 @@ export default function RootNavigator({ initialRouteName }: { initialRouteName: 
     if (current && !AUTH_ROUTES.includes(current as keyof RootStackParamList)) navigationRef.reset({ index: 0, routes: [{ name: 'Login' }] });
   }, [status]);
 
+  useEffect(() => {
+    if (!locked || !navigationRef.isReady()) return;
+    const current = navigationRef.getCurrentRoute()?.name;
+    if (current && !OPEN_WITHOUT_SUBSCRIPTION.includes(current as keyof RootStackParamList)) navigationRef.reset({ index: 0, routes: [{ name: 'Paywall' }] });
+  }, [locked, me]);
+
   return (
-    <NavigationContainer ref={navigationRef} theme={theme}>
+    <NavigationContainer
+      ref={navigationRef}
+      theme={theme}
+      onReady={() => {
+        if (locked) navigationRef.reset({ index: 0, routes: [{ name: 'Paywall' }] });
+      }}
+      onStateChange={() => {
+        const current = navigationRef.getCurrentRoute()?.name;
+        if (locked && current && !OPEN_WITHOUT_SUBSCRIPTION.includes(current as keyof RootStackParamList)) navigationRef.reset({ index: 0, routes: [{ name: 'Paywall' }] });
+      }}
+    >
       <Stack.Navigator initialRouteName={initialRouteName} screenOptions={{ headerShown: false, contentStyle: { backgroundColor: colors.bg } }}>
         <Stack.Screen name="Login" component={LoginScreen} />
         <Stack.Screen name="SignUp" component={SignUpScreen} />
@@ -125,6 +159,8 @@ export default function RootNavigator({ initialRouteName }: { initialRouteName: 
         <Stack.Screen name="EditProfile" component={EditProfileScreen} />
         <Stack.Screen name="ChangeSport" component={ChangeSportScreen} />
         <Stack.Screen name="Notifications" component={NotificationsScreen} />
+        <Stack.Screen name="InboxPeek" component={InboxPeekSheet} options={overlay} />
+        <Stack.Screen name="Inbox" component={InboxScreen} />
         <Stack.Screen name="Subscription" component={SubscriptionScreen} />
         <Stack.Screen name="Paywall" component={PaywallScreen} options={{ presentation: 'fullScreenModal' }} />
         <Stack.Screen name="DeleteAccount" component={DeleteAccountScreen} />

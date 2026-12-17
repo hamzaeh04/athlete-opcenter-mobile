@@ -13,6 +13,7 @@ import { AppMark } from '../../components/brand';
 import { SPORTS, SportId, useOnboarding } from '../../state/onboarding';
 import { useProgress } from '../../state/progress';
 import { useSession } from '../../state/session';
+import { useAccount } from '../../state/account';
 import { useTraining } from '../../state/training';
 import { dateKey, EVENT_TYPES, parseKey, sortByStart, useCalendar } from '../../state/calendar';
 import type { IconComponent } from '../../assets/icons';
@@ -22,6 +23,7 @@ import { canContinue, hasWork } from '../../sync/summary';
 import { MissedDaySheet } from './MissedDaySheet';
 import {
   ArmCare,
+  Bell,
   CatCooldown,
   CatSpeed,
   CatStrength,
@@ -78,6 +80,7 @@ export default function DashboardScreen({ navigation }: Props) {
   const { state: profile } = useOnboarding();
   const progress = useProgress();
   const session = useSession();
+  const { unread } = useAccount();
   const training = useTraining();
   const apiProfile = session.me?.profile;
   const sports: SportId[] = profile.sports;
@@ -231,6 +234,10 @@ export default function DashboardScreen({ navigation }: Props) {
               {greeting(now)}, {firstName}
             </Text>
           </View>
+          <Pressable style={({ pressed }) => [s.settings, pressed && s.pressed]} onPress={() => navigation.navigate('InboxPeek')} accessibilityLabel="Notifications">
+            <Bell width={20} height={20} />
+            {unread ? <View style={s.unreadDot} /> : null}
+          </Pressable>
           <Pressable style={({ pressed }) => [s.settings, pressed && s.pressed]} onPress={() => navigation.navigate('Settings')} accessibilityLabel="Settings">
             <Settings width={20} height={20} />
           </Pressable>
@@ -491,6 +498,7 @@ const s = StyleSheet.create({
   body: { paddingTop: 4, paddingHorizontal: 20, paddingBottom: 20, gap: 10 },
   section: { paddingHorizontal: 16, paddingVertical: 14 },
   pressed: { opacity: 0.7 },
+  unreadDot: { position: 'absolute', top: 8, right: 8, width: 9, height: 9, borderRadius: 5, backgroundColor: colors.gold, borderWidth: 1.5, borderColor: colors.bg },
   offline: {
     flexDirection: 'row',
     alignItems: 'center',

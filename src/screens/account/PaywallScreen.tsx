@@ -1,5 +1,5 @@
-import { useState } from 'react';
-import { Linking, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { useEffect, useState } from 'react';
+import { ActivityIndicator, Alert, Linking, Platform, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import Svg, { Defs, RadialGradient, Rect, Stop } from 'react-native-svg';
@@ -10,7 +10,9 @@ import { colors, fonts, goldDiagonal, radii } from '../../theme';
 import { PrimaryButton } from '../../components/ui';
 import { Footer, IconSquare } from '../../components/app';
 import { Radio } from '../../components/onboarding';
-import { Plan, PRICES, useAccount } from '../../state/account';
+import { errorMessage, useSession } from '../../state/session';
+import { Plan, useAccount } from '../../state/account';
+import type { PlanOffer } from '../../billing/purchases';
 import type { IconComponent } from '../../assets/icons';
 import { CloseSm, FeatCalendar, FeatMeals, FeatTrophy, FeatWorkouts, LogoMarkSm, PayTargetLeft, PayTargetRight, StarGold } from '../../assets/icons';
 
@@ -27,20 +29,57 @@ const FEATURES: { icon: IconComponent; text: string }[] = [
 ];
 
 export default function PaywallScreen({ navigation, route }: Props) {
-  const { subscribe } = useAccount();
+  const { offers, loadOffers, purchase, restorePurchases, state } = useAccount();
+  const { signOut } = useSession();
+  // The trial is over (or never started) and a subscription is required: no way past this screen but subscribing.
+  const locked = state.premiumRequired && !state.premium;
   const [plan, setPlan] = useState<Plan>(route.params?.plan ?? 'annual');
+  const [busy, setBusy] = useState<'buy' | 'restore' | null>(null);
+  const [loadError, setLoadError] = useState<string | null>(null);
   const close = () => (navigation.canGoBack() ? navigation.goBack() : navigation.reset({ index: 0, routes: [{ name: 'Main' }] }));
+  const done = () => navigation.reset({ index: 0, routes: [{ name: 'Main' }] });
 
-  const buy = () => {
-    // TODO: start the App Store / Google Play purchase here.
-    subscribe(plan);
-    navigation.reset({ index: 0, routes: [{ name: 'Main' }] });
+  useEffect(() => {
+    if (offers) return;
+    loadOffers().catch((error) => setLoadError(errorMessage(error)));
+  }, [offers, loadOffers]);
+
+  const offerFor = (p: Plan) => offers?.find((o) => o.plan === (p === 'annual' ? 'yearly' : 'monthly')) ?? null;
+  const selected = offerFor(plan);
+  const unavailable = offers !== null && offers.length === 0;
+  const trial = selected?.trial;
+
+  const buy = async () => {
+    if (!selected || busy) return;
+    setBusy('buy');
+    try {
+      const result = await purchase(plan);
+      if (result === 'done') done();
+    } catch (error) {
+      Alert.alert('Purchase failed', errorMessage(error));
+    } finally {
+      setBusy(null);
+    }
+  };
+
+  const restore = async () => {
+    if (busy) return;
+    setBusy('restore');
+    try {
+      const found = await restorePurchases();
+      if (found) done();
+      else Alert.alert('Nothing to restore', 'No active subscription was found for this store account.');
+    } catch (error) {
+      Alert.alert('Restore failed', errorMessage(error));
+    } finally {
+      setBusy(null);
+    }
   };
 
   return (
     <SafeAreaView style={s.screen} edges={['top', 'left', 'right']}>
       <View style={s.top}>
-        <IconSquare icon={CloseSm} tone="surface" size={40} onPress={close} label="Close" />
+        {locked ? null : <IconSquare icon={CloseSm} tone="surface" size={40} onPress={close} label="Close" />}
       </View>
       <ScrollView contentContainerStyle={s.body} showsVerticalScrollIndicator={false}>
         <View style={s.hero}>
@@ -82,19 +121,38 @@ export default function PaywallScreen({ navigation, route }: Props) {
           </View>
         ))}
 
-        <PlanCard plan="annual" selected={plan === 'annual'} onPress={() => setPlan('annual')} />
-        <PlanCard plan="monthly" selected={plan === 'monthly'} onPress={() => setPlan('monthly')} />
+        {offers === null && !loadError ? (
+          <ActivityIndicator color={colors.gold} style={{ paddingVertical: 28 }} />
+        ) : unavailable || loadError ? (
+          <View style={s.plan}>
+            <Text style={s.planName}>Plans aren’t available here</Text>
+            <Text style={s.planBilled}>
+              {loadError ?? 'Subscriptions work in the installed AthleteOpCenter app from the App Store or Google Play, not in this preview.'}
+            </Text>
+          </View>
+        ) : (
+          <>
+            <PlanCard plan="annual" offer={offerFor('annual')} selected={plan === 'annual'} onPress={() => setPlan('annual')} />
+            <PlanCard plan="monthly" offer={offerFor('monthly')} selected={plan === 'monthly'} onPress={() => setPlan('monthly')} />
+          </>
+        )}
 
         <Text style={s.legal}>
-          Subscription auto-renews unless cancelled at least 24 hours before the end of the period. [Store-required disclosure copy]
+          {trial ? `Free for ${trial}, then ${selected?.priceString} ${plan === 'annual' ? 'per year' : 'per month'}. ` : ''}
+          Payment is charged to your {Platform.OS === 'ios' ? 'Apple ID' : 'Google Play'} account. The subscription renews automatically unless cancelled at least 24
+          hours before the end of the current period. Manage or cancel it in your store account settings.
         </Text>
       </ScrollView>
 
       <Footer>
-        <PrimaryButton label="Subscribe" onPress={buy} />
+        <PrimaryButton
+          label={busy === 'buy' ? 'Opening the store…' : trial ? `Start ${trial} free` : state.status === 'cancelled' ? 'Resubscribe' : 'Subscribe'}
+          onPress={buy}
+          disabled={!selected || busy !== null}
+        />
         <View style={s.links}>
-          <Pressable onPress={buy} hitSlop={6}>
-            <Text style={s.linkText}>Restore purchases</Text>
+          <Pressable onPress={restore} hitSlop={6} disabled={busy !== null}>
+            <Text style={s.linkText}>{busy === 'restore' ? 'Restoring…' : 'Restore purchases'}</Text>
           </Pressable>
           <Pressable onPress={() => Linking.openURL(TERMS_URL)} hitSlop={6}>
             <Text style={s.linkText}>Terms</Text>
@@ -103,12 +161,29 @@ export default function PaywallScreen({ navigation, route }: Props) {
             <Text style={s.linkText}>Privacy</Text>
           </Pressable>
         </View>
+        {locked ? (
+          <View style={s.links}>
+            <Pressable
+              onPress={async () => {
+                await signOut();
+                navigation.reset({ index: 0, routes: [{ name: 'Login' }] });
+              }}
+              hitSlop={6}
+            >
+              <Text style={s.linkText}>Log out</Text>
+            </Pressable>
+            <Pressable onPress={() => navigation.navigate('DeleteAccount')} hitSlop={6}>
+              <Text style={s.linkText}>Delete account</Text>
+            </Pressable>
+          </View>
+        ) : null}
       </Footer>
     </SafeAreaView>
   );
 }
 
-function PlanCard({ plan, selected, onPress }: { plan: Plan; selected: boolean; onPress: () => void }) {
+function PlanCard({ plan, offer, selected, onPress }: { plan: Plan; offer: PlanOffer | null; selected: boolean; onPress: () => void }) {
+  if (!offer) return null;
   return (
     <Pressable onPress={onPress} style={[s.plan, selected && { backgroundColor: colors.goldTint, borderColor: colors.gold }]}>
       <View style={{ paddingTop: 2 }}>
@@ -119,14 +194,17 @@ function PlanCard({ plan, selected, onPress }: { plan: Plan; selected: boolean; 
           <Text style={s.planName}>{plan === 'annual' ? 'Annual' : 'Monthly'}</Text>
           {plan === 'annual' ? (
             <LinearGradient {...goldDiagonal} style={s.save}>
-              <Text style={s.saveText}>Best value · Save 33%</Text>
+              <Text style={s.saveText}>Best value</Text>
             </LinearGradient>
           ) : null}
         </View>
         <Text style={s.planPrice}>
-          ${PRICES[plan].perMonth.toFixed(2)} <Text style={s.planPer}>/ month</Text>
+          {offer.perMonthString} <Text style={s.planPer}>/ month</Text>
         </Text>
-        <Text style={s.planBilled}>{PRICES[plan].billed}</Text>
+        <Text style={s.planBilled}>
+          {plan === 'annual' ? `Billed annually (${offer.priceString} / year)` : 'Billed monthly'}
+          {offer.trial ? ` · ${offer.trial} free trial` : ''}
+        </Text>
       </View>
     </Pressable>
   );

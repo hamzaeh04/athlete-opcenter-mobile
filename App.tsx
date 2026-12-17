@@ -15,11 +15,14 @@ import { SkillsProvider } from './src/state/skills';
 import { ProgressProvider } from './src/state/progress';
 import { NutritionProvider } from './src/state/nutrition';
 import { AccountProvider } from './src/state/account';
+import { setupNotificationHandling } from './src/notifications/push';
 import { colors, fontAssets, fonts } from './src/theme';
 
 // The splash stays up until fonts are in and the stored session is checked,
 // so the first thing the athlete sees is their real screen, not a spinner.
 SplashScreen.preventAutoHideAsync().catch(() => undefined);
+// Reminders arriving while the app is open show as banners.
+setupNotificationHandling();
 SplashScreen.setOptions({ fade: true, duration: 250 });
 
 export default function App() {

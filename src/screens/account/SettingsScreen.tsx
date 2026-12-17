@@ -74,7 +74,7 @@ export default function SettingsScreen({ navigation }: Props) {
     .length;
   const statusLabel =
     account.status === 'active'
-      ? `${account.plan === 'annual' ? 'Annual' : 'Monthly'} · Active`
+      ? `${account.plan === 'annual' ? 'Annual' : account.plan === 'monthly' ? 'Monthly' : 'Pro'} · Active`
       : account.status === 'cancelled'
         ? 'Cancelled'
         : account.status === 'grace'

@@ -34,3 +34,18 @@ export interface FoodItem extends Macros {
   amount: number;
   unit: 'g' | 'oz';
 }
+
+export type LogSlot = Slot | 'snack';
+export type LogSource = 'guide' | 'preset' | 'custom';
+
+export interface ApiFoodLogInput extends Macros {
+  date: string;
+  slot: LogSlot;
+  name: string;
+  source: LogSource;
+}
+
+export interface ApiFoodLogEntry extends ApiFoodLogInput {
+  id: string;
+  updatedAt: string;
+}

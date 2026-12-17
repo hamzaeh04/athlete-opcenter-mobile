@@ -1,4 +1,5 @@
-import { StyleSheet, Text, View } from 'react-native';
+import { useState } from 'react';
+import { Alert, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 
@@ -7,13 +8,28 @@ import { colors, fonts } from '../../theme';
 import { OutlineButton } from '../../components/ui';
 import { Footer, GlowCard, GoldButton } from '../../components/app';
 import { longDate, useAccount } from '../../state/account';
+import { errorMessage, useSession } from '../../state/session';
 import { ClockRedLg, RefreshGold } from '../../assets/icons';
 
 type Props = NativeStackScreenProps<RootStackParamList, 'DeletionScheduled'>;
 
 export default function DeletionScheduledScreen({ navigation }: Props) {
   const { state, restore } = useAccount();
+  const { signOut } = useSession();
+  const [busy, setBusy] = useState(false);
   const when = state.deletionOn ? longDate(state.deletionOn) : '';
+
+  const restoreNow = async () => {
+    setBusy(true);
+    try {
+      await restore();
+      navigation.reset({ index: 0, routes: [{ name: 'Main' }] });
+    } catch (error) {
+      Alert.alert('Couldn’t restore', errorMessage(error));
+    } finally {
+      setBusy(false);
+    }
+  };
 
   return (
     <SafeAreaView style={s.screen} edges={['top', 'left', 'right']}>
@@ -33,18 +49,17 @@ export default function DeletionScheduledScreen({ navigation }: Props) {
             <Text style={s.restoreTitle}>Restore your account?</Text>
           </View>
           <Text style={s.restoreBody}>Your account is scheduled for deletion on {when}.</Text>
-          <GoldButton
-            label="Restore"
-            style={{ marginTop: 12 }}
-            onPress={() => {
-              restore();
-              navigation.reset({ index: 0, routes: [{ name: 'Main' }] });
-            }}
-          />
+          <GoldButton label={busy ? 'Restoring…' : 'Restore'} style={{ marginTop: 12 }} onPress={busy ? undefined : restoreNow} />
         </GlowCard>
       </View>
       <Footer>
-        <OutlineButton label="OK" onPress={() => navigation.reset({ index: 0, routes: [{ name: 'Login' }] })} />
+        <OutlineButton
+          label="Log out"
+          onPress={async () => {
+            await signOut();
+            navigation.reset({ index: 0, routes: [{ name: 'Login' }] });
+          }}
+        />
       </Footer>
     </SafeAreaView>
   );

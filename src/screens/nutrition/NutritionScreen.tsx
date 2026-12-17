@@ -13,8 +13,10 @@ import { PrimaryButton } from '../../components/ui';
 import { Card, GlowCard } from '../../components/app';
 import { GOAL_LABEL, useOnboarding } from '../../state/onboarding';
 import { GuideMeal, macroLine, Slot, SLOTS, useNutrition } from '../../state/nutrition';
+import { EVENT_TYPES, sortByStart, useCalendar } from '../../state/calendar';
+import { useTraining } from '../../state/training';
 import type { IconComponent } from '../../assets/icons';
-import { Bolt17, BoltXs, CheckGreenMd, ChevronDownXs, ClockGold, ForkGold, ForkWhite, PlusDark, PlusGoldXs, SunGold } from '../../assets/icons';
+import { Bolt17, BoltXs, CheckGreenMd, ChevronDownXs, ClockGold, CloseSm, ForkGold, ForkWhite, PlusDark, PlusGoldXs, SunGold } from '../../assets/icons';
 
 type Props = CompositeScreenProps<BottomTabScreenProps<MainTabParamList, 'NutritionTab'>, NativeStackScreenProps<RootStackParamList>>;
 
@@ -167,7 +169,7 @@ function MealTile({ tint, image }: { tint: [string, string]; image?: string | nu
 }
 
 function TodayLog({ onAdd }: { onAdd: () => void }) {
-  const { log, totals, targets } = useNutrition();
+  const { log, totals, targets, remove } = useNutrition();
   const slots = SLOTS.filter((sl) => sl.id !== 'snack' || log.some((l) => l.slot === 'snack'));
   const visible = slots.filter((sl) => log.some((l) => l.slot === sl.id));
   const nextEmpty = slots.find((sl) => !log.some((l) => l.slot === sl.id));
@@ -209,10 +211,14 @@ function TodayLog({ onAdd }: { onAdd: () => void }) {
                 <View style={{ flex: 1 }}>
                   <Text style={s.itemName}>{i.name}</Text>
                   <Text style={s.itemSub}>
-                    {i.source === 'guide' && idx === 0 && sl.id === 'lunch' ? 'From Meal Guide' : `${i.source === 'custom' ? 'Custom · ' : ''}${macroLine(i)}`}
+                    {i.source === 'guide' ? 'From Meal Guide · ' : i.source === 'custom' ? 'Custom · ' : ''}
+                    {macroLine(i)}
                   </Text>
                 </View>
                 <Text style={s.itemKcal}>{i.kcal}</Text>
+                <Pressable onPress={() => remove(i.id)} hitSlop={10} accessibilityLabel={`Remove ${i.name}`} style={s.removeBtn}>
+                  <CloseSm width={14} height={14} />
+                </Pressable>
               </View>
             ))}
           </Card>
@@ -253,24 +259,56 @@ function MacroBar({ label, value, target, color }: { label: string; value: numbe
   );
 }
 
-// Windows anchored to today's 4:00 PM practice (sample until calendar-driven).
-const WINDOWS = [
-  { title: 'Pre-game', color: colors.danger, line: 'Full balanced meal — lean protein, rice or pasta, vegetables.', note: 'Game days only', next: colors.gold },
-  { title: 'Pre-workout', color: colors.gold, line: 'Light carbs + some protein: banana oat bowl, toast & honey.', next: colors.practice, active: true },
-  { title: 'During', color: colors.practice, line: 'Hydration and quick carbs — water, sports drink, fruit chews.', next: '#34a853' },
+type Window = { title: string; color: string; line: string; note?: string };
+const GAME_WINDOWS: Window[] = [
+  { title: 'Pre-game', color: colors.danger, line: 'Full balanced meal 3–4 hours before — lean protein, rice or pasta, vegetables.' },
+  { title: 'During', color: colors.practice, line: 'Hydration and quick carbs — water, sports drink, fruit chews.' },
+  { title: 'Post-game', color: '#34a853', line: 'Protein + carbs within an hour: chicken rice bowl, chocolate milk.' },
+];
+const WORKOUT_WINDOWS: Window[] = [
+  { title: 'Pre-workout', color: colors.gold, line: 'Light carbs + some protein 1–2 hours before: banana oat bowl, toast & honey.' },
+  { title: 'During', color: colors.practice, line: 'Hydration and quick carbs — water, sports drink, fruit chews.' },
   { title: 'Post-workout', color: '#34a853', line: 'Protein + carbs for recovery: chicken rice bowl, chocolate milk.' },
 ];
 
+const toMinutes = (t: string) => {
+  const m = t.match(/(\d+):(\d+)\s*(AM|PM)/i);
+  return m ? ((Number(m[1]) % 12) + (m[3].toUpperCase() === 'PM' ? 12 : 0)) * 60 + Number(m[2]) : 0;
+};
+
+/** Windows around today's game, or else today's first practice / skill session, from the athlete's calendar. */
 function Timing() {
+  const { events } = useCalendar();
+  const { today } = useTraining();
+  const { dayType } = useNutrition();
+  const todays = events.filter((e) => e.date === today).sort(sortByStart);
+  const anchor = todays.find((e) => e.type === 'game' || e.type === 'tournament') ?? todays[0];
+  const isGame = anchor?.type === 'game' || anchor?.type === 'tournament';
+  const windows = isGame ? GAME_WINDOWS : WORKOUT_WINDOWS;
+  const now = new Date();
+  const minutesNow = now.getHours() * 60 + now.getMinutes();
+  const active = anchor ? (minutesNow < toMinutes(anchor.start) ? 0 : minutesNow <= toMinutes(anchor.end) ? 1 : 2) : dayType === 'rest' ? -1 : 0;
+
   return (
     <>
       <View style={s.notice}>
         <ClockGold width={18} height={18} />
         <Text style={s.noticeText}>
-          Today: Practice at <Text style={{ fontFamily: fonts.extrabold, color: colors.gold }}>4:00 PM</Text>
+          {anchor ? (
+            <>
+              Today: {EVENT_TYPES[anchor.type].label} at <Text style={{ fontFamily: fonts.extrabold, color: colors.gold }}>{anchor.start}</Text>
+              {anchor.title ? ` · ${anchor.title}` : ''}
+            </>
+          ) : dayType === 'rest' ? (
+            'Rest day: nothing on your calendar. Eat balanced meals and keep hydrated.'
+          ) : (
+            'No calendar event today — timing shown around your workout.'
+          )}
         </Text>
       </View>
-      {WINDOWS.map((w) => {
+      {windows.map((w, i) => {
+        const on = i === active;
+        const next = windows[i + 1]?.color;
         const card = (
           <>
             <Text style={s.windowTitle}>{w.title}</Text>
@@ -280,15 +318,15 @@ function Timing() {
         );
         return (
           <View key={w.title} style={s.windowRow}>
-            {w.next ? <LinearGradient colors={[w.color, w.next]} style={s.rail} /> : null}
+            {next ? <LinearGradient colors={[w.color, next]} style={s.rail} /> : null}
             <View
               style={[
                 s.node,
                 { borderColor: w.color },
-                w.active && { backgroundColor: colors.gold, shadowColor: colors.gold, shadowOpacity: 0.5, shadowRadius: 5, shadowOffset: { width: 0, height: 0 } },
+                on && { backgroundColor: colors.gold, shadowColor: colors.gold, shadowOpacity: 0.5, shadowRadius: 5, shadowOffset: { width: 0, height: 0 } },
               ]}
             />
-            {w.active ? (
+            {on ? (
               <LinearGradient colors={['#1f1a08', colors.surface]} start={{ x: 0.3, y: 0 }} end={{ x: 0.7, y: 1 }} style={[s.window, { borderColor: colors.gold }]}>
                 {card}
               </LinearGradient>
@@ -363,6 +401,7 @@ const s = StyleSheet.create({
   itemName: { fontFamily: fonts.semibold, fontSize: 15, color: colors.text },
   itemSub: { fontFamily: fonts.regular, fontSize: 12, color: colors.textCaption, paddingTop: 2 },
   itemKcal: { fontFamily: fonts.bold, fontSize: 15, color: colors.text },
+  removeBtn: { width: 28, height: 28, borderRadius: 14, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.chip },
   emptySlot: {
     paddingHorizontal: 16,
     paddingVertical: 12,

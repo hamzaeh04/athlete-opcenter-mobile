@@ -62,6 +62,9 @@ export type RootStackParamList = {
   EditProfile: undefined;
   ChangeSport: undefined;
   Notifications: undefined;
+  /** The bell: the latest reminders (sheet), and the full list. */
+  InboxPeek: undefined;
+  Inbox: undefined;
   Subscription: undefined;
   Paywall: { plan?: 'annual' | 'monthly' } | undefined;
   DeleteAccount: undefined;

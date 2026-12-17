@@ -1,11 +1,16 @@
 import { useState } from 'react';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, Pressable, StyleSheet, Text, View } from 'react-native';
+import { EmailAuthProvider, GoogleAuthProvider, OAuthProvider, reauthenticateWithCredential } from 'firebase/auth';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 
 import type { RootStackParamList } from '../../navigation/types';
 import { colors, fonts } from '../../theme';
 import { OutlineButton, TextField } from '../../components/ui';
 import { AppScreen } from '../../components/app';
+import { auth } from '../../auth/firebase';
+import { authError } from '../../auth/errors';
+import { appleCredential, googleIdToken } from '../../auth/social';
+import { errorMessage } from '../../state/session';
 import { useAccount } from '../../state/account';
 import { Lock, TrashLg, WarningOrange, XRed } from '../../assets/icons';
 
@@ -13,15 +18,55 @@ type Props = NativeStackScreenProps<RootStackParamList, 'DeleteAccount'>;
 
 const LOSES = ['Profile and training program', 'Workout logs, PRs and sport metrics', 'Calendar events and nutrition logs'];
 
-export default function DeleteAccountScreen({ navigation }: Props) {
-  const { scheduleDeletion } = useAccount();
-  const [password, setPassword] = useState('');
-  const canDelete = password.length > 0;
+/** How this account signs in, from Firebase: decides how it proves itself before deleting. */
+function signInMethod(): 'password' | 'apple.com' | 'google.com' {
+  const ids = auth.currentUser?.providerData.map((p) => p.providerId) ?? [];
+  if (ids.includes('password')) return 'password';
+  if (ids.includes('apple.com')) return 'apple.com';
+  return 'google.com';
+}
 
-  const confirm = () => {
-    // TODO: verify the password with the auth service before scheduling deletion.
-    scheduleDeletion();
-    navigation.reset({ index: 0, routes: [{ name: 'DeletionScheduled' }] });
+export default function DeleteAccountScreen({ navigation }: Props) {
+  const { scheduleDeletion, state } = useAccount();
+  const [password, setPassword] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const method = signInMethod();
+  const canDelete = !busy && (method !== 'password' || password.length > 0);
+
+  /** A fresh sign-in, so the API accepts the request (a stolen phone with an old session can't erase the account). */
+  const reauthenticate = async (): Promise<boolean> => {
+    const user = auth.currentUser;
+    if (!user) throw new Error('You are signed out. Log in again to delete your account.');
+    if (method === 'password') {
+      await reauthenticateWithCredential(user, EmailAuthProvider.credential(state.email, password));
+      return true;
+    }
+    if (method === 'apple.com') {
+      const credential = await appleCredential();
+      if (!credential) return false;
+      await reauthenticateWithCredential(user, new OAuthProvider('apple.com').credential({ idToken: credential.idToken, rawNonce: credential.rawNonce }));
+      return true;
+    }
+    const idToken = await googleIdToken();
+    if (!idToken) return false;
+    await reauthenticateWithCredential(user, GoogleAuthProvider.credential(idToken));
+    return true;
+  };
+
+  const confirm = async () => {
+    if (!canDelete) return;
+    setBusy(true);
+    setError(null);
+    try {
+      if (!(await reauthenticate())) return;
+      await scheduleDeletion();
+      navigation.reset({ index: 0, routes: [{ name: 'DeletionScheduled' }] });
+    } catch (e) {
+      setError(errorMessage(authError(e)));
+    } finally {
+      setBusy(false);
+    }
   };
 
   return (
@@ -36,7 +81,7 @@ export default function DeleteAccountScreen({ navigation }: Props) {
             style={({ pressed }) => [s.delete, !canDelete && { opacity: 0.5 }, pressed && { opacity: 0.85 }]}
             accessibilityState={{ disabled: !canDelete }}
           >
-            <Text style={s.deleteText}>Delete my account</Text>
+            {busy ? <ActivityIndicator color="#ffffff" /> : <Text style={s.deleteText}>Delete my account</Text>}
           </Pressable>
           <View style={{ height: 10 }} />
           <OutlineButton label="Cancel" onPress={navigation.goBack} />
@@ -58,27 +103,35 @@ export default function DeleteAccountScreen({ navigation }: Props) {
         </View>
       ))}
 
-      <Pressable style={s.warn} onPress={() => navigation.navigate('Subscription')}>
-        <View style={s.warnHead}>
-          <WarningOrange width={18} height={18} />
-          <Text style={s.warnTitle}>Your subscription is not cancelled automatically.</Text>
-        </View>
-        <Text style={s.warnBody}>Cancel it in the App Store / Google Play to stop billing.</Text>
-        <Text style={s.warnLink}>Manage subscription</Text>
-      </Pressable>
+      {state.status !== 'none' ? (
+        <Pressable style={s.warn} onPress={() => navigation.navigate('Subscription')}>
+          <View style={s.warnHead}>
+            <WarningOrange width={18} height={18} />
+            <Text style={s.warnTitle}>Your subscription is not cancelled automatically.</Text>
+          </View>
+          <Text style={s.warnBody}>Cancel it in the App Store / Google Play to stop billing.</Text>
+          <Text style={s.warnLink}>Manage subscription</Text>
+        </Pressable>
+      ) : (
+        <View style={{ height: 16 }} />
+      )}
 
-      <TextField
-        label="Enter your password to confirm"
-        icon={Lock}
-        placeholder="Password"
-        value={password}
-        onChangeText={setPassword}
-        secureTextEntry
-        revealable
-        autoComplete="current-password"
-        gap={8}
-      />
-      <Text style={s.note}>Social-login accounts re-authenticate with Apple / Google instead.</Text>
+      {method === 'password' ? (
+        <TextField
+          label="Enter your password to confirm"
+          icon={Lock}
+          placeholder="Password"
+          value={password}
+          onChangeText={setPassword}
+          secureTextEntry
+          revealable
+          autoComplete="current-password"
+          gap={8}
+        />
+      ) : (
+        <Text style={s.note}>You’ll be asked to sign in with {method === 'apple.com' ? 'Apple' : 'Google'} again to confirm.</Text>
+      )}
+      {error ? <Text style={s.error}>{error}</Text> : null}
     </AppScreen>
   );
 }
@@ -102,7 +155,8 @@ const s = StyleSheet.create({
   warnTitle: { flex: 1, fontFamily: fonts.extrabold, fontSize: 14, color: colors.text },
   warnBody: { fontFamily: fonts.regular, fontSize: 13, color: '#c8b8a8', paddingLeft: 28, paddingTop: 5 },
   warnLink: { fontFamily: fonts.bold, fontSize: 14, color: colors.gold, paddingLeft: 28, paddingTop: 8 },
-  note: { fontFamily: fonts.regular, fontSize: 12, color: colors.textHint },
+  note: { fontFamily: fonts.regular, fontSize: 13, lineHeight: 19, color: colors.textMuted },
+  error: { fontFamily: fonts.regular, fontSize: 13, lineHeight: 18, color: colors.dangerText, paddingTop: 10 },
   delete: {
     height: 56,
     borderRadius: 16,
