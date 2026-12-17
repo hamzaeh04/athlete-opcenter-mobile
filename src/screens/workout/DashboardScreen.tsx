@@ -9,6 +9,7 @@ import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import type { MainTabParamList, RootStackParamList } from '../../navigation/types';
 import { colors, fonts, goldDiagonal, radii } from '../../theme';
 import { Card, GlowCard, GoldButton, LinkText } from '../../components/app';
+import { AppMark } from '../../components/brand';
 import { SPORTS, SportId, useOnboarding } from '../../state/onboarding';
 import { useProgress } from '../../state/progress';
 import { useSession } from '../../state/session';
@@ -32,7 +33,6 @@ import {
   DumbbellSm,
   PlayDark,
   Settings,
-  Trophy,
   TrophySm,
 } from '../../assets/icons';
 
@@ -76,10 +76,7 @@ function greeting(d: Date) {
 
 export default function DashboardScreen({ navigation }: Props) {
   const { state: profile } = useOnboarding();
-  // The last 7 days' training volume, and 3RMs recorded lately, from finished workouts.
   const progress = useProgress();
-  const days = progress.overview?.days ?? [];
-  const recent3rm = progress.overview?.recentThreeRm ?? [];
   const session = useSession();
   const training = useTraining();
   const apiProfile = session.me?.profile;
@@ -244,6 +241,16 @@ export default function DashboardScreen({ navigation }: Props) {
           </Pressable>
         </View>
 
+        <View style={s.brand}>
+          <AppMark size={52} />
+          <View style={{ flex: 1 }}>
+            <Text style={s.wordmark}>
+              Athlete<Text style={{ color: colors.gold }}>OpCenter</Text>
+            </Text>
+            <Text style={s.tagline}>YOUR TRAINING COMMAND CENTER</Text>
+          </View>
+        </View>
+
         {!training.online ? (
           <View style={s.offline}>
             <View style={s.offlineDot} />
@@ -331,31 +338,6 @@ export default function DashboardScreen({ navigation }: Props) {
             })}
           </View>
         ) : null}
-
-        <Card style={s.section}>
-          <View style={s.rowBetween}>
-            <Text style={s.cardTitle}>Calendar</Text>
-            <LinkText onPress={() => navigation.navigate('CalendarTab')}>Open</LinkText>
-          </View>
-          <View style={s.calRow}>
-            <View style={s.dayTile}>
-              <Text style={s.dayNum}>{now.getDate()}</Text>
-              <Text style={s.dayMon}>{now.toLocaleDateString('en-US', { month: 'short' }).toUpperCase()}</Text>
-            </View>
-            <View style={{ gap: 8 }}>
-              {!EVENTS.length ? <Text style={[s.eventText, { color: colors.textMuted }]}>Nothing scheduled. Add games and practices in Calendar.</Text> : null}
-              {EVENTS.map((e, i) => (
-                <View key={`${e.title}${i}`} style={s.event}>
-                  <View style={[s.dot, { backgroundColor: e.color }]} />
-                  <Text style={s.eventText}>
-                    {e.title}
-                    {e.when ? <Text style={{ color: colors.textMuted }}>{e.when}</Text> : null}
-                  </Text>
-                </View>
-              ))}
-            </View>
-          </View>
-        </Card>
 
         <GlowCard style={s.section}>
           {/* Wraps on narrow phones: the phase line drops below rather than cutting the day off. */}
@@ -450,37 +432,29 @@ export default function DashboardScreen({ navigation }: Props) {
 
         <Card style={s.section}>
           <View style={s.rowBetween}>
-            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
-              <Trophy width={18} height={18} />
-              <Text style={s.cardTitle}>PR Board · Volume</Text>
-            </View>
-            <LinkText onPress={() => navigation.navigate('ProgressTab')}>All</LinkText>
+            <Text style={s.cardTitle}>Calendar</Text>
+            <LinkText onPress={() => navigation.navigate('CalendarTab')}>Open</LinkText>
           </View>
-          <View style={{ paddingTop: 6 }}>
-            {recent3rm.length ? (
-              <View style={s.rmNote}>
-                <Text style={s.rmBadgeText}>3RM</Text>
-                <Text style={s.rmText} numberOfLines={2}>
-                  {`New in the last 2 weeks: ${recent3rm.slice(0, 2).map((r) => `${r.name} ${r.weight} lb`).join(', ')}${recent3rm.length > 2 ? ` +${recent3rm.length - 2} more` : ''}`}
-                </Text>
-              </View>
-            ) : null}
-            {!days.length ? <Text style={[s.prLift, { color: colors.textMuted }]}>{progress.loading ? 'Loading your volume…' : 'Finish a workout to see your daily volume here.'}</Text> : null}
-            {days.map((d, i) => (
-              <View key={d.date} style={s.prRow}>
-                <Text style={[s.prLift, { flex: 1 }]} numberOfLines={1}>
-                  {i === 0 ? 'Today' : parseKey(d.date).toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric' })}
-                </Text>
-                {d.threeRm.length ? (
-                  <View style={s.rmBadge}>
-                    <Text style={s.rmBadgeText}>3RM</Text>
-                  </View>
-                ) : null}
-                <Text style={d.volume ? s.prNum : s.rest}>{d.volume ? `${d.volume.toLocaleString('en-US')} lb` : d.workouts ? 'Done · no weights' : 'No workout'}</Text>
-              </View>
-            ))}
+          <View style={s.calRow}>
+            <View style={s.dayTile}>
+              <Text style={s.dayNum}>{now.getDate()}</Text>
+              <Text style={s.dayMon}>{now.toLocaleDateString('en-US', { month: 'short' }).toUpperCase()}</Text>
+            </View>
+            <View style={{ gap: 8 }}>
+              {!EVENTS.length ? <Text style={[s.eventText, { color: colors.textMuted }]}>Nothing scheduled. Add games and practices in Calendar.</Text> : null}
+              {EVENTS.map((e, i) => (
+                <View key={`${e.title}${i}`} style={s.event}>
+                  <View style={[s.dot, { backgroundColor: e.color }]} />
+                  <Text style={s.eventText}>
+                    {e.title}
+                    {e.when ? <Text style={{ color: colors.textMuted }}>{e.when}</Text> : null}
+                  </Text>
+                </View>
+              ))}
+            </View>
           </View>
         </Card>
+
       </ScrollView>
       {missed && focused ? (
         <MissedDaySheet
@@ -510,11 +484,9 @@ export default function DashboardScreen({ navigation }: Props) {
 const WEEKDAYS = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
 
 const s = StyleSheet.create({
-  rest: { fontFamily: fonts.regular, fontSize: 13, color: colors.textHint },
-  rmBadge: { paddingHorizontal: 7, paddingVertical: 1, marginRight: 8, borderRadius: 8, borderWidth: 1, borderColor: colors.gold, backgroundColor: colors.goldTint },
-  rmBadgeText: { fontFamily: fonts.extrabold, fontSize: 10, letterSpacing: 0.5, color: colors.gold },
-  rmNote: { flexDirection: 'row', alignItems: 'center', gap: 8, paddingBottom: 6 },
-  rmText: { flex: 1, fontFamily: fonts.regular, fontSize: 13, color: colors.textWarm },
+  brand: { flexDirection: 'row', alignItems: 'center', gap: 14, paddingVertical: 6 },
+  wordmark: { fontFamily: fonts.black, fontSize: 22, letterSpacing: -0.5, color: colors.text },
+  tagline: { fontFamily: fonts.bold, fontSize: 10, letterSpacing: 2, color: colors.textMuted, paddingTop: 4 },
   screen: { flex: 1, backgroundColor: colors.bg },
   body: { paddingTop: 4, paddingHorizontal: 20, paddingBottom: 20, gap: 10 },
   section: { paddingHorizontal: 16, paddingVertical: 14 },
@@ -638,7 +610,4 @@ const s = StyleSheet.create({
   mealName: { fontFamily: fonts.regular, fontSize: 12, lineHeight: 15, color: colors.text, paddingTop: 4 },
   mealWhen: { fontFamily: fonts.regular, fontSize: 10, color: colors.textDim, paddingTop: 3 },
 
-  prRow: { height: 34, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
-  prLift: { fontFamily: fonts.regular, fontSize: 14, color: colors.textMuted },
-  prNum: { fontFamily: fonts.bold, fontSize: 14, color: colors.text },
 });

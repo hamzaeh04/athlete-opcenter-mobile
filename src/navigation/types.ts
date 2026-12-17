@@ -28,7 +28,6 @@ export type RootStackParamList = {
   Login: undefined;
   SignUp: undefined;
   ForgotPassword: undefined;
-  ResetPassword: { expired?: boolean; token?: string } | undefined;
   /** The 6-digit code emailed after sign-up (and once for older unverified accounts). */
   VerifyEmail: undefined;
 

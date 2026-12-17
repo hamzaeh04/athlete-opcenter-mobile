@@ -7,14 +7,14 @@ import type { BottomTabScreenProps } from '@react-navigation/bottom-tabs';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 
 import type { MainTabParamList, RootStackParamList } from '../../navigation/types';
-import { colors, fonts, goldDiagonal, radii } from '../../theme';
+import { colors, fonts, goldDiagonal } from '../../theme';
 import { FormError, OutlineButton, PrimaryButton } from '../../components/ui';
 import { Card, GlowCard, LinkText } from '../../components/app';
 import { IconTile, Segmented } from '../../components/onboarding';
 import { Bars, Ring, Sparkline, TrendLine } from '../../components/charts';
 import { SPORTS, SportId } from '../../state/onboarding';
 import { parseKey } from '../../state/calendar';
-import { insightFrom, TIERS, trendOf, useProgress } from '../../state/progress';
+import { insightFrom, trendOf, useProgress } from '../../state/progress';
 import type { PersonalRecord, ProgressOverview, RangeStats } from '../../api/m3Types';
 import {
   ArrowRight18,
@@ -22,7 +22,6 @@ import {
   DumbbellGold,
   Flame17,
   LayersGold,
-  LockSm,
   PlusDark,
   PlusGoldSm,
   TrendDown18,
@@ -30,7 +29,6 @@ import {
   TrendUp18,
   TrendUpMd,
   Trophy17,
-  UsersGold,
 } from '../../assets/icons';
 
 type Props = CompositeScreenProps<BottomTabScreenProps<MainTabParamList, 'ProgressTab'>, NativeStackScreenProps<RootStackParamList>>;
@@ -43,7 +41,6 @@ const TABS: { id: ProgressTab; label: string }[] = [
   { id: 'history', label: 'History' },
 ];
 
-const BRACKET_LABEL = { junior: '14–15', intermediate: '16–17', senior: '18' } as const;
 
 /** "2026-12-02" → "Dec 2". */
 const shortDate = (date: string, year = false) =>
@@ -120,12 +117,7 @@ export default function ProgressScreen({ navigation, route }: Props) {
 }
 
 function PRBoard({ overview }: { overview: ProgressOverview }) {
-  const { count, threshold, group } = overview.rankings;
-  const sport = group.sport as SportId | null;
-  const live = count >= threshold;
-  const groupLabel = [group.gender === 'female' ? 'Female' : group.gender === 'male' ? 'Male' : null, group.bracket ? BRACKET_LABEL[group.bracket] : null, sport ? SPORTS[sport]?.name : null]
-    .filter(Boolean)
-    .join(' · ');
+  const sport = overview.rankings.group.sport as SportId | null;
   const stars = overview.prs.filter((p) => p.star);
   const others = overview.prs.filter((p) => !p.star);
 
@@ -139,26 +131,6 @@ function PRBoard({ overview }: { overview: ProgressOverview }) {
           <Text style={s.caption}>Personal records</Text>
         </View>
       ) : null}
-
-      <View style={s.gated}>
-        <IconTile size={42} radius={12}>
-          <UsersGold width={20} height={20} />
-        </IconTile>
-        <View style={{ flex: 1 }}>
-          <Text style={s.gatedTitle}>{live ? 'Rankings arriving soon' : 'Rankings coming soon'}</Text>
-          <Text style={s.gatedBody}>
-            {live
-              ? `Your group (${groupLabel}) has enough athletes; percentile rankings switch on in an upcoming update. Your personal records are below.`
-              : `Rankings unlock once ${threshold} athletes in your group (${groupLabel}) have a 3RM. Your personal records are below.`}
-          </Text>
-          <View style={s.gatedTrack}>
-            <View style={[s.gatedFill, { width: `${Math.min(1, count / threshold) * 100}%` }]} />
-          </View>
-          <Text style={s.gatedCount}>
-            {Math.min(count, threshold)} of {threshold} athletes
-          </Text>
-        </View>
-      </View>
 
       {!overview.prs.length ? (
         <Card style={s.prCard}>
@@ -213,15 +185,6 @@ function PRCard({ pr }: { pr: PersonalRecord }) {
         </View>
       </View>
       <Text style={s.prMeta}>{meta}</Text>
-      <View style={s.tierRow}>
-        {TIERS.map((_, i) => (
-          <View key={i} style={[s.tierSeg, { backgroundColor: colors.chip }]} />
-        ))}
-      </View>
-      <View style={s.locked}>
-        <LockSm width={14} height={14} />
-        <Text style={s.lockedText}>Ranking locked</Text>
-      </View>
     </Card>
   );
 }
@@ -514,22 +477,6 @@ const s = StyleSheet.create({
   smallChip: { height: 34, paddingHorizontal: 12, borderRadius: 19, borderWidth: 1, borderColor: colors.border, backgroundColor: colors.surface, justifyContent: 'center' },
   miniChip: { height: 30, paddingHorizontal: 12, borderRadius: 19, borderWidth: 1, borderColor: colors.border, backgroundColor: colors.surface, justifyContent: 'center' },
   smallChipText: { fontFamily: fonts.semibold, fontSize: 12, color: colors.textSoft },
-  gated: {
-    flexDirection: 'row',
-    gap: 12,
-    padding: 16,
-    marginBottom: 14,
-    borderRadius: radii.card,
-    borderWidth: 1,
-    borderStyle: 'dashed',
-    borderColor: 'rgba(212,160,23,0.5)',
-    backgroundColor: 'rgba(26,23,8,0.5)',
-  },
-  gatedTitle: { fontFamily: fonts.extrabold, fontSize: 17, color: colors.text },
-  gatedBody: { fontFamily: fonts.regular, fontSize: 13, lineHeight: 19, color: colors.textWarm, paddingTop: 4 },
-  gatedTrack: { marginTop: 10, height: 6, borderRadius: 3, backgroundColor: '#23232b', overflow: 'hidden' },
-  gatedFill: { height: 6, borderRadius: 3, backgroundColor: colors.gold },
-  gatedCount: { fontFamily: fonts.regular, fontSize: 11, color: colors.textCaption, paddingTop: 5 },
   prCard: { paddingHorizontal: 16, paddingVertical: 14, marginBottom: 10 },
   prLift: { fontFamily: fonts.extrabold, fontSize: 17, color: colors.text },
   prSuffix: { fontFamily: fonts.semibold, color: colors.textDim },
@@ -537,12 +484,6 @@ const s = StyleSheet.create({
   prNum: { fontFamily: fonts.black, fontSize: 20, color: colors.text },
   prUnit: { fontFamily: fonts.semibold, fontSize: 13, color: colors.textCaption },
   prMeta: { fontFamily: fonts.regular, fontSize: 13, color: colors.textCaption, paddingTop: 3 },
-  tierRow: { flexDirection: 'row', gap: 4, paddingTop: 12 },
-  tierSeg: { flex: 1, height: 8, borderRadius: 4 },
-  tierLabel: { flex: 1, textAlign: 'center', fontFamily: fonts.semibold, fontSize: 10, color: colors.textFaint },
-  tierLabelOn: { fontFamily: fonts.extrabold, color: colors.gold },
-  locked: { flexDirection: 'row', alignItems: 'center', gap: 6, paddingTop: 10 },
-  lockedText: { fontFamily: fonts.regular, fontSize: 13, color: colors.textHint },
   next: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: 16, paddingVertical: 14, marginTop: 2 },
   nextText: { flex: 1, fontFamily: fonts.regular, fontSize: 15, color: colors.gold },
 

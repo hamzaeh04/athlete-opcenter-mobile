@@ -4,7 +4,7 @@ appId: host.exp.Exponent
 ---
 - runFlow: open-app.yaml
 - tapOn:
-    point: '50%,94%'
+    point: '70%,94%'
 - extendedWaitUntil:
     visible: 'Skills practice plans'
     timeout: 20000

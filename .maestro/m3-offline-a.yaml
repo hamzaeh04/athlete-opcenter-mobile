@@ -4,7 +4,7 @@ appId: host.exp.Exponent
 ---
 - runFlow: open-app.yaml
 - tapOn:
-    point: '50%,94%'
+    point: '70%,94%'
 - extendedWaitUntil:
     visible: '.*\$5 entry tournament.*'
     timeout: 20000
@@ -28,7 +28,7 @@ appId: host.exp.Exponent
 # OFF3: still there after closing the app, still waiting.
 - runFlow: open-app.yaml
 - tapOn:
-    point: '50%,94%'
+    point: '70%,94%'
 - extendedWaitUntil:
     visible: '.*Offline practice.*'
     timeout: 20000

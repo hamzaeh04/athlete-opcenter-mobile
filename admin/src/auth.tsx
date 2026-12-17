@@ -1,5 +1,5 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
-import { api, ApiError, hasTokens, signIn as apiSignIn, signOut as apiSignOut } from './api.ts';
+import { api, ApiError, hasSession, signIn as apiSignIn, signOut as apiSignOut } from './api.ts';
 
 export interface Admin {
   id: string;
@@ -19,7 +19,7 @@ const AuthContext = createContext<AuthState | null>(null);
 
 export function AuthProvider({ children }: { children: ReactNode }) {
   const [admin, setAdmin] = useState<Admin | null>(null);
-  const [loading, setLoading] = useState(hasTokens());
+  const [loading, setLoading] = useState(true);
 
   const loadAdmin = useCallback(async () => {
     try {
@@ -36,8 +36,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }, []);
 
   useEffect(() => {
-    if (!hasTokens()) return;
-    loadAdmin()
+    hasSession()
+      .then((signedIn) => (signedIn ? loadAdmin() : undefined))
       .catch(() => undefined)
       .finally(() => setLoading(false));
   }, [loadAdmin]);

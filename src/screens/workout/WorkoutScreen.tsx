@@ -387,20 +387,28 @@ export default function WorkoutScreen({ navigation, route }: Props) {
                     advance(section, item.key);
                   }}
                   onLog={(entries) => {
-                    Keyboard.dismiss();
+                    const keyOf = (x: { index: number; side: string | null }) => `${x.index}:${x.side ?? ''}`;
+                    const existing = session?.items[item.key]?.sets ?? [];
+                    const before = new Set(existing.map(keyOf));
+                    // A logged set with corrected numbers (its effort answer unchanged): saved, but no new rest or move.
+                    const correction = entries.every((set) => existing.some((x) => keyOf(x) === keyOf(set) && (x.rpe ?? null) === (set.rpe ?? null)));
                     animateLayout();
                     for (const set of entries) training.dispatch(date, { type: 'set.log', itemKey: item.key, ...set });
+                    if (correction) {
+                      haptic.select();
+                      return;
+                    }
                     if (entries.some((set) => set.rpe != null)) {
                       haptic.select(); // an RPE answer, not a new set
                       // The last set's answer was all that kept a finished ★ lift open.
                       if (session?.items[item.key]?.status === 'done') advance(section, item.key);
                       return;
                     }
-                    const keyOf = (x: { index: number; side: string | null }) => `${x.index}:${x.side ?? ''}`;
-                    const logged = new Set([...(session?.items[item.key]?.sets ?? []).map(keyOf), ...entries.map(keyOf)]);
+                    const logged = new Set([...before, ...entries.map(keyOf)]);
                     const perSet = entries.length;
                     // Every set logged: tick the exercise and move on; otherwise rest before the next one.
                     if (logged.size >= item.prescription.sets * perSet) {
+                      Keyboard.dismiss();
                       haptic.success();
                       training.dispatch(date, { type: 'item.status', itemKey: item.key, status: 'done' });
                       // ★ lifts wait for the RPE answer before moving on.

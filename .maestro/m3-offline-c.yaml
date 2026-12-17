@@ -9,7 +9,7 @@ appId: host.exp.Exponent
       - tapOn:
           point: '8%,10%'
 - tapOn:
-    point: '50%,94%'
+    point: '70%,94%'
 - extendedWaitUntil:
     visible: 'Skills practice plans'
     timeout: 20000

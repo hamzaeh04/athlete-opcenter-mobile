@@ -1,5 +1,7 @@
 import { API_BASE_PATH, API_URL } from './config';
-import { loadTokens, saveTokens, type TokenPair } from './tokens';
+import { signOut } from 'firebase/auth';
+
+import { auth } from '../auth/firebase';
 
 /** An error the API answered with, or a network failure (status 0). */
 export class ApiError extends Error {
@@ -22,7 +24,7 @@ export const isRetryable = (error: unknown) =>
 type SignedOutListener = () => void;
 const signedOutListeners = new Set<SignedOutListener>();
 
-/** Called when the session ends without the user asking (refresh token expired or revoked). */
+/** Called when the session ends without the user asking (account disabled or deleted, password changed elsewhere). */
 export function onSignedOut(listener: SignedOutListener) {
   signedOutListeners.add(listener);
   return () => {
@@ -63,57 +65,48 @@ async function toError(res: Response): Promise<ApiError> {
   return new ApiError(res.status, message, typeof body.errorCode === 'string' ? body.errorCode : undefined, body);
 }
 
-// Refresh tokens work once: two parallel refreshes would look like theft and
-// sign the user out, so every caller waits on the same refresh.
-let refreshing: Promise<TokenPair | null> | null = null;
-
-function refreshTokens(): Promise<TokenPair | null> {
-  refreshing ??= (async () => {
-    const current = await loadTokens();
-    if (!current) return null;
-    const res = await send('/v1/auth/token/refresh', { method: 'POST', body: { refreshToken: current.refreshToken }, auth: false });
-    if (res.ok) {
-      const next = (await res.json()) as TokenPair;
-      await saveTokens(next);
-      return next;
-    }
-    if (res.status === 401) {
-      await saveTokens(null);
-      signedOutListeners.forEach((listener) => listener());
-      return null;
-    }
-    // A 5xx or 429: keep the session, the next request tries again.
-    throw await toError(res);
-  })().finally(() => {
-    refreshing = null;
-  });
-  return refreshing;
+/**
+ * The signed-in user's Firebase ID token (cached by Firebase for an hour;
+ * `force` gets a new one). `null` when signed out. Offline with an expired
+ * token, Firebase can't renew it: that's a network error, like any request.
+ */
+async function idToken(force = false): Promise<string | null> {
+  await auth.authStateReady();
+  const user = auth.currentUser;
+  if (!user) return null;
+  try {
+    return await user.getIdToken(force);
+  } catch (error) {
+    if ((error as { code?: string }).code === 'auth/network-request-failed')
+      throw new ApiError(0, "Can't reach the server. Check your connection and try again.");
+    // Disabled, deleted, or signed out elsewhere: the session is over.
+    await signOut(auth).catch(() => undefined);
+    signedOutListeners.forEach((listener) => listener());
+    return null;
+  }
 }
 
-/** A JSON request to the API. Renews an expired access token once, transparently. */
+/** A JSON request to the API, with the Firebase ID token. A refused token is renewed once. */
 export async function request<T>(path: string, options: RequestOptions = {}): Promise<T> {
-  const tokens = options.auth === false ? null : await loadTokens();
-  let res = await send(path, options, tokens?.accessToken);
-  if (res.status === 401 && tokens) {
-    const renewed = await refreshTokens();
+  const token = options.auth === false ? null : await idToken();
+  let res = await send(path, options, token ?? undefined);
+  if (res.status === 401 && token) {
+    const renewed = await idToken(true);
     if (!renewed) throw new ApiError(401, 'Your session has ended. Please log in again.', 'signed_out');
-    res = await send(path, options, renewed.accessToken);
+    res = await send(path, options, renewed);
   }
   if (!res.ok) throw await toError(res);
   if (res.status === 202 || res.status === 204) return undefined as T;
   return (await res.json()) as T;
 }
 
-/** Stores a token pair the API just issued (sign-in, sign-up, social). */
-export const startSession = (tokens: TokenPair) => saveTokens(tokens);
-
-/** Ends the session on this device and revokes its refresh token on the server. */
+/** Signs out of Firebase on this device. */
 export async function endSession(): Promise<void> {
-  const tokens = await loadTokens();
-  await saveTokens(null);
-  if (tokens) {
-    await send('/v1/auth/token/revoke', { method: 'POST', body: { refreshToken: tokens.refreshToken }, auth: false }).catch(() => undefined);
-  }
+  await signOut(auth).catch(() => undefined);
 }
 
-export const hasSession = async () => (await loadTokens()) !== null;
+/** Whether Firebase has a signed-in user on this device (restored from storage at start). */
+export const hasSession = async () => {
+  await auth.authStateReady();
+  return auth.currentUser !== null;
+};

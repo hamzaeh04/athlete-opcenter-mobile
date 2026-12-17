@@ -1,0 +1,54 @@
+{
+  "project_info": {
+    "project_number": "383130637891",
+    "project_id": "athlete-op-center",
+    "storage_bucket": "athlete-op-center.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:383130637891:android:2b2334b78fe4ee809be6f6",
+        "android_client_info": {
+          "package_name": "com.athleteopcenter.app"
+        }
+      },
+      "oauth_client": [
+        {
+          "client_id": "383130637891-qhqi4afek8c8tt4u4f1tu7nj28jrtncr.apps.googleusercontent.com",
+          "client_type": 1,
+          "android_info": {
+            "package_name": "com.athleteopcenter.app",
+            "certificate_hash": "5e8f16062ea3cd2c4a0d547876baa6f38cabf625"
+          }
+        },
+        {
+          "client_id": "383130637891-h82cpqb9dl04gnlmnd4k9s9cmrjdtk40.apps.googleusercontent.com",
+          "client_type": 3
+        }
+      ],
+      "api_key": [
+        {
+          "current_key": "AIzaSyByEUtOSF_ldWsANAyHSvwj-ymBn-ZMCsA"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": [
+            {
+              "client_id": "383130637891-h82cpqb9dl04gnlmnd4k9s9cmrjdtk40.apps.googleusercontent.com",
+              "client_type": 3
+            },
+            {
+              "client_id": "383130637891-g0jli3imat0akl4ace09cvjnlml3qjth.apps.googleusercontent.com",
+              "client_type": 2,
+              "ios_info": {
+                "bundle_id": "com.athleteopcenter.app"
+              }
+            }
+          ]
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}

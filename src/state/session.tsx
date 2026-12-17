@@ -1,9 +1,19 @@
 import { createContext, ReactNode, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import { AppState } from 'react-native';
 
-import { ApiError, endSession, hasSession, onSignedOut, startSession } from '../api/client';
+import {
+  createUserWithEmailAndPassword,
+  GoogleAuthProvider,
+  OAuthProvider,
+  sendPasswordResetEmail,
+  signInWithCredential,
+  signInWithEmailAndPassword,
+} from 'firebase/auth';
+
+import { ApiError, endSession, hasSession, onSignedOut } from '../api/client';
 import { api } from '../api/endpoints';
-import type { TokenPair } from '../api/tokens';
+import { authError } from '../auth/errors';
+import { auth } from '../auth/firebase';
 import type { ApiProfile, Me, OnboardingStep, ProfilePatch } from '../api/types';
 import type { RootStackParamList } from '../navigation/types';
 import { appleCredential, googleIdToken } from '../auth/social';
@@ -27,6 +37,8 @@ type Ctx = {
   signInWithApple(): Promise<keyof RootStackParamList | null>;
   signInWithGoogle(): Promise<keyof RootStackParamList | null>;
   signOut(): Promise<void>;
+  /** Firebase emails a link to choose a new password (its own page; then log in in the app). */
+  sendPasswordReset(email: string): Promise<void>;
   retry(): void;
   acceptConsents(): Promise<void>;
   updateProfile(patch: ProfilePatch): Promise<ApiProfile>;
@@ -61,7 +73,7 @@ export function routeFor(me: Me | null): keyof RootStackParamList {
 
 type Restored = { status: Exclude<SessionStatus, 'loading'>; me?: Me; /** From the device, not the API (offline start). */ cached?: boolean };
 
-/** The stored session: tokens from the keychain, then the account from the API. */
+/** The stored session: the Firebase user on this device, then the account from the API. */
 async function restoreSession(): Promise<Restored> {
   if (!(await hasSession())) return { status: 'signedOut' };
   try {
@@ -162,10 +174,14 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     [applyMe, reset],
   );
 
-  /** Stores the tokens, loads the account, and returns where to go next. */
+  /** Runs a Firebase sign-in, loads the account, and returns where to go next. */
   const begin = useCallback(
-    async (tokens: TokenPair) => {
-      await startSession(tokens);
+    async (signIn: () => Promise<unknown>) => {
+      try {
+        await signIn();
+      } catch (error) {
+        throw authError(error);
+      }
       const current = await api.me();
       if (!current.profile) {
         // Admin accounts sign in to the web panel, not the app.
@@ -189,12 +205,14 @@ export function SessionProvider({ children }: { children: ReactNode }) {
       status,
       me,
       homeRoute: routeFor(me),
-      signIn: async (email, password) => begin(await api.signIn(email, password)),
-      signUp: async (email, password) => begin(await api.signUp(email, password)),
+      signIn: (email, password) => begin(() => signInWithEmailAndPassword(auth, email.trim(), password)),
+      signUp: (email, password) => begin(() => createUserWithEmailAndPassword(auth, email.trim(), password)),
       signInWithApple: async () => {
         const credential = await appleCredential();
         if (!credential) return null;
-        const route = await begin(await api.signInWithApple(credential.idToken));
+        const route = await begin(() =>
+          signInWithCredential(auth, new OAuthProvider('apple.com').credential({ idToken: credential.idToken, rawNonce: credential.rawNonce })),
+        );
         // Apple shares the name only on the first sign-in: keep it for the profile step.
         if (credential.fullName && !meRef.current?.profile?.name) {
           applyProfile(await api.updateProfile({ name: credential.fullName.slice(0, 50) }));
@@ -203,7 +221,16 @@ export function SessionProvider({ children }: { children: ReactNode }) {
       },
       signInWithGoogle: async () => {
         const idToken = await googleIdToken();
-        return idToken ? begin(await api.signInWithGoogle(idToken)) : null;
+        return idToken ? begin(() => signInWithCredential(auth, GoogleAuthProvider.credential(idToken))) : null;
+      },
+      sendPasswordReset: async (email) => {
+        try {
+          await sendPasswordResetEmail(auth, email.trim());
+        } catch (error) {
+          // An unknown address answers the same as a known one: nobody learns who has an account.
+          if ((error as { code?: string }).code === 'auth/user-not-found') return;
+          throw authError(error);
+        }
       },
       signOut: async () => {
         await endSession();

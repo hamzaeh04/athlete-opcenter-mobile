@@ -6,7 +6,7 @@ appId: host.exp.Exponent
 - runFlow: login.yaml
 # The tab bar (the Home card also says "Calendar").
 - tapOn:
-    point: '50%,94%'
+    point: '70%,94%'
 # CAL1: empty, no sample events.
 - extendedWaitUntil:
     visible: 'Nothing scheduled. Tap \+.*'
@@ -113,7 +113,7 @@ appId: host.exp.Exponent
 # CAL9: still there after a full restart.
 - runFlow: open-app.yaml
 - tapOn:
-    point: '50%,94%'
+    point: '70%,94%'
 - extendedWaitUntil:
     visible: '.*\$5 entry tournament.*'
     timeout: 20000

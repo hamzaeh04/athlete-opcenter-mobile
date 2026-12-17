@@ -1,5 +1,6 @@
 import { Platform } from 'react-native';
 import * as AppleAuthentication from 'expo-apple-authentication';
+import * as Crypto from 'expo-crypto';
 
 import { GOOGLE_IOS_CLIENT_ID, GOOGLE_WEB_CLIENT_ID } from '../api/config';
 
@@ -11,17 +12,21 @@ export async function isAppleSignInAvailable(): Promise<boolean> {
 }
 
 /**
- * Apple's native sign-in. Resolves with the identity token for the API, plus
- * the name Apple shares only on the first sign-in; `null` if the user cancels.
+ * Apple's native sign-in. Resolves with the identity token and the raw nonce
+ * for Firebase (Apple signs the token over the nonce's hash, which Firebase
+ * checks, so a stolen token can't be replayed), plus the name Apple shares
+ * only on the first sign-in; `null` if the user cancels.
  */
-export async function appleCredential(): Promise<{ idToken: string; fullName: string | null } | null> {
+export async function appleCredential(): Promise<{ idToken: string; rawNonce: string; fullName: string | null } | null> {
   try {
+    const rawNonce = Crypto.randomUUID();
     const credential = await AppleAuthentication.signInAsync({
       requestedScopes: [AppleAuthentication.AppleAuthenticationScope.FULL_NAME, AppleAuthentication.AppleAuthenticationScope.EMAIL],
+      nonce: await Crypto.digestStringAsync(Crypto.CryptoDigestAlgorithm.SHA256, rawNonce),
     });
     if (!credential.identityToken) throw new Error('Apple did not return an identity token');
     const parts = [credential.fullName?.givenName, credential.fullName?.familyName].filter(Boolean);
-    return { idToken: credential.identityToken, fullName: parts.length ? parts.join(' ') : null };
+    return { idToken: credential.identityToken, rawNonce, fullName: parts.length ? parts.join(' ') : null };
   } catch (error) {
     if ((error as { code?: string }).code === 'ERR_REQUEST_CANCELED') return null;
     throw error;
@@ -32,7 +37,7 @@ let googleConfigured = false;
 
 /**
  * Google's native sign-in (Credential Manager on Android, Google Sign-In on
- * iOS). Resolves with the ID token for the API, `null` if the user cancels.
+ * iOS). Resolves with the ID token for Firebase, `null` if the user cancels.
  * Loaded on demand: the native module only exists in development and store
  * builds made with the Google client IDs, not in Expo Go.
  */

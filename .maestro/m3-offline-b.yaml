@@ -2,7 +2,7 @@
 appId: host.exp.Exponent
 ---
 - tapOn:
-    point: '50%,94%'
+    point: '70%,94%'
 - swipe:
     start: '50%,30%'
     end: '50%,70%'

@@ -1,6 +1,5 @@
 import { useEffect, useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
-import { LinearGradient } from 'expo-linear-gradient';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 
 import type { RootStackParamList } from '../../navigation/types';
@@ -9,7 +8,8 @@ import { Checkbox, FormError, OrDivider, OutlineButton, PrimaryButton, Screen, S
 import { errorMessage, useSession } from '../../state/session';
 import { isAppleSignInAvailable } from '../../auth/social';
 import { EMAIL_ERROR, isEmail } from './email';
-import { LogoMark, Mail, Lock, Apple, Google } from '../../assets/icons';
+import { Mail, Lock, Apple, Google } from '../../assets/icons';
+import { AppMark } from '../../components/brand';
 
 type Props = NativeStackScreenProps<RootStackParamList, 'Login'>;
 
@@ -139,43 +139,8 @@ export default function LoginScreen({ navigation }: Props) {
   );
 }
 
-function AppMark() {
-  return (
-    <View style={s.markShadow}>
-      <LinearGradient colors={['#0f0f18', colors.bg]} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={s.mark}>
-        <LogoMark width={104} height={104} style={StyleSheet.absoluteFill} />
-        <Text style={[s.markSmall, { top: 11.3, fontFamily: fonts.black, fontSize: 11.3, letterSpacing: 1.7, opacity: 0.8 }]}>
-          ATHLETE
-        </Text>
-        <Text style={[s.markSmall, { top: 34.69, fontFamily: fonts.black, fontSize: 31.2, lineHeight: 31.2 }]}>A</Text>
-        <Text style={[s.markSmall, { top: 84.89, fontFamily: fonts.extrabold, fontSize: 10.4, letterSpacing: 1.3 }]}>
-          OPCENTER
-        </Text>
-      </LinearGradient>
-    </View>
-  );
-}
-
 const s = StyleSheet.create({
   hero: { alignItems: 'center', paddingTop: 36 },
-  // shadow: 0 12px 36px rgba(212,160,23,0.18)
-  markShadow: {
-    borderRadius: 21,
-    shadowColor: colors.gold,
-    shadowOffset: { width: 0, height: 12 },
-    shadowOpacity: 0.18,
-    shadowRadius: 36,
-    elevation: 10,
-  },
-  mark: {
-    width: 104,
-    height: 104,
-    borderRadius: 21,
-    borderWidth: 1,
-    borderColor: colors.goldBorder,
-    overflow: 'hidden',
-  },
-  markSmall: { position: 'absolute', left: 0, width: 102, textAlign: 'center', color: colors.gold },
   wordmark: { fontFamily: fonts.black, fontSize: 30, letterSpacing: -0.8, color: colors.text },
   tagline: { fontFamily: fonts.bold, fontSize: 12, letterSpacing: 3, color: colors.textMuted, paddingTop: 8 },
   row: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingBottom: 22 },

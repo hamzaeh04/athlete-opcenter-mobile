@@ -35,7 +35,7 @@ appId: host.exp.Exponent
 - takeScreenshot: met2-soccer
 # CAL11: months.
 - tapOn:
-    point: '50%,94%'
+    point: '70%,94%'
 - extendedWaitUntil:
     visible: 'December 2026'
     timeout: 10000
