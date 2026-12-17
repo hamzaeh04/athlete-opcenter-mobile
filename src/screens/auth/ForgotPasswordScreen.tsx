@@ -6,8 +6,7 @@ import { EMAIL_ERROR, isEmail } from './email';
 import type { RootStackParamList } from '../../navigation/types';
 import { colors, fonts } from '../../theme';
 import { Card, FormError, NavHeader, OutlineButton, PrimaryButton, Screen, Spacer, TextField, styles as ui } from '../../components/ui';
-import { api } from '../../api/endpoints';
-import { errorMessage } from '../../state/session';
+import { errorMessage, useSession } from '../../state/session';
 import { Mail, MailGold, ClockSm as Clock } from '../../assets/icons';
 
 type Props = NativeStackScreenProps<RootStackParamList, 'ForgotPassword'>;
@@ -15,6 +14,7 @@ type Props = NativeStackScreenProps<RootStackParamList, 'ForgotPassword'>;
 const RESEND_SECONDS = 45;
 
 export default function ForgotPasswordScreen({ navigation }: Props) {
+  const session = useSession();
   const [email, setEmail] = useState('');
   const [sent, setSent] = useState(false);
   const [cooldown, setCooldown] = useState(0);
@@ -28,7 +28,7 @@ export default function ForgotPasswordScreen({ navigation }: Props) {
     return () => clearTimeout(t);
   }, [cooldown]);
 
-  // The API answers the same whether or not the email has an account, so the
+  // Firebase is asked the same way whether or not the email has an account, so the
   // screen never tells anyone which addresses are registered.
   const send = async () => {
     if (!isEmail(email)) {
@@ -38,7 +38,7 @@ export default function ForgotPasswordScreen({ navigation }: Props) {
     setBusy(true);
     setError(null);
     try {
-      await api.forgotPassword(email.trim());
+      await session.sendPasswordReset(email);
       setSent(true);
       setCooldown(RESEND_SECONDS);
     } catch (e) {
@@ -87,7 +87,7 @@ export default function ForgotPasswordScreen({ navigation }: Props) {
             </View>
             <Text style={s.title}>Check your email</Text>
             <Text style={s.body}>
-              If an account exists for this email, a reset link is on its way. The link works once, for 1 hour.
+              If an account exists for this email, a reset link is on its way. Open it, choose a new password, then log in here.
             </Text>
             <View style={{ paddingTop: 18, width: '100%' }}>
               <OutlineButton

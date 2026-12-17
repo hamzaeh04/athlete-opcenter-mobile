@@ -51,7 +51,7 @@ appId: host.exp.Exponent
 - takeScreenshot: metric-saved
 # Two plans at once.
 - tapOn:
-    point: '50%,94%'
+    point: '70%,94%'
 - extendedWaitUntil:
     visible: 'Skills practice plans'
     timeout: 20000

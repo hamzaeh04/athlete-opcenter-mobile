@@ -1,5 +1,5 @@
 import { useEffect } from 'react';
-import { DarkTheme, NavigationContainer, createNavigationContainerRef, type LinkingOptions } from '@react-navigation/native';
+import { DarkTheme, NavigationContainer, createNavigationContainerRef } from '@react-navigation/native';
 import { createNativeStackNavigator } from '@react-navigation/native-stack';
 import { createBottomTabNavigator } from '@react-navigation/bottom-tabs';
 
@@ -9,7 +9,6 @@ import { TabBar } from '../components/app';
 import LoginScreen from '../screens/auth/LoginScreen';
 import SignUpScreen from '../screens/auth/SignUpScreen';
 import ForgotPasswordScreen from '../screens/auth/ForgotPasswordScreen';
-import ResetPasswordScreen from '../screens/auth/ResetPasswordScreen';
 import VerifyEmailScreen from '../screens/auth/VerifyEmailScreen';
 import TermsScreen from '../screens/onboarding/TermsScreen';
 import SportSelectScreen from '../screens/onboarding/SportSelectScreen';
@@ -56,13 +55,7 @@ const theme = {
 
 export const navigationRef = createNavigationContainerRef<RootStackParamList>();
 
-/** athleteopcenter://reset-password?token=… (the password-reset email's "Open in the app"). */
-const linking: LinkingOptions<RootStackParamList> = {
-  prefixes: ['athleteopcenter://'],
-  config: { screens: { ResetPassword: 'reset-password' } },
-};
-
-const AUTH_ROUTES: (keyof RootStackParamList)[] = ['Login', 'SignUp', 'ForgotPassword', 'ResetPassword'];
+const AUTH_ROUTES: (keyof RootStackParamList)[] = ['Login', 'SignUp', 'ForgotPassword'];
 
 const overlay = { presentation: 'transparentModal', animation: 'fade', contentStyle: { backgroundColor: 'transparent' } } as const;
 
@@ -81,8 +74,8 @@ function MainTabs() {
           },
         })}
       />
-      <Tabs.Screen name="CalendarTab" component={CalendarScreen} />
       <Tabs.Screen name="NutritionTab" component={NutritionScreen} />
+      <Tabs.Screen name="CalendarTab" component={CalendarScreen} />
       <Tabs.Screen name="ProgressTab" component={ProgressScreen} />
     </Tabs.Navigator>
   );
@@ -99,12 +92,11 @@ export default function RootNavigator({ initialRouteName }: { initialRouteName: 
   }, [status]);
 
   return (
-    <NavigationContainer ref={navigationRef} theme={theme} linking={linking}>
+    <NavigationContainer ref={navigationRef} theme={theme}>
       <Stack.Navigator initialRouteName={initialRouteName} screenOptions={{ headerShown: false, contentStyle: { backgroundColor: colors.bg } }}>
         <Stack.Screen name="Login" component={LoginScreen} />
         <Stack.Screen name="SignUp" component={SignUpScreen} />
         <Stack.Screen name="ForgotPassword" component={ForgotPasswordScreen} />
-        <Stack.Screen name="ResetPassword" component={ResetPasswordScreen} />
         <Stack.Screen name="VerifyEmail" component={VerifyEmailScreen} options={{ gestureEnabled: false }} />
         <Stack.Screen name="Terms" component={TermsScreen} />
         <Stack.Screen name="SportSelect" component={SportSelectScreen} />

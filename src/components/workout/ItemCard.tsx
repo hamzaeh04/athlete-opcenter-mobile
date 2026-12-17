@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Alert, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 
@@ -84,11 +84,12 @@ function fillRows(
       const typed = weights[key];
       // The right side follows the left one typed in the same set.
       const fallback = side === 'right' && weights[`${index}:left`] ? weights[`${index}:left`] : carried[side ?? ''];
-      weight[key] = done != null ? String(done) : (typed ?? fallback);
+      // What was typed wins, so a logged set can be corrected in place.
+      weight[key] = typed ?? (done != null ? String(done) : fallback);
       if (weight[key]) carried[side ?? ''] = weight[key];
     }
     const loggedReps = logged(index, sides[0])?.reps;
-    rows.push({ index, isLogged, weight, reps: loggedReps != null ? String(loggedReps) : (reps[index] ?? (targetReps != null ? String(targetReps) : '')) });
+    rows.push({ index, isLogged, weight, reps: reps[index] ?? (loggedReps != null ? String(loggedReps) : targetReps != null ? String(targetReps) : '') });
   }
   return { rows, sides };
 }
@@ -195,7 +196,7 @@ export function ItemCard({
           <Text style={[s.compactName, (done || skipped) && s.struck]} numberOfLines={1}>
             {name}
           </Text>
-          <Text style={s.compactRx}>{skipped ? 'Skipped' : rx.text}</Text>
+          {skipped ? <Text style={s.compactRx}>Skipped</Text> : null}
           <ChevronRightSm width={14} height={14} />
         </Pressable>
       </View>
@@ -345,13 +346,10 @@ function SetRows({
   const sides = sidesOf(kind, rx);
   const [weights, setWeightsState] = useState<Record<string, string>>(() => draft?.weights ?? {});
   const [reps, setRepsState] = useState<Record<string, string>>(() => draft?.reps ?? {});
-  /** Weight boxes left empty when ✓ was tapped (nothing to fill them from). */
-  const [missing, setMissing] = useState<Set<string>>(() => new Set());
   const setWeight = (key: string, value: string) => {
     const next = { ...weights, [key]: value };
     setWeightsState(next);
     onDraft?.({ weights: next, reps });
-    if (missing.has(key)) setMissing((m) => new Set([...m].filter((k) => k !== key)));
   };
   const setRep = (index: number, value: string) => {
     const next = { ...reps, [index]: value };
@@ -360,23 +358,18 @@ function SetRows({
   };
   const showsWeight = kind === 'weighted';
   const showsReps = kind === 'weighted' || kind === 'reps';
+  // Weighted sets log themselves: no tick column (see commitRow).
+  const auto = showsWeight;
   // The RPE prompt follows each ★ working set until it's answered (v3 RPE feedback).
   const awaitingRpe = item.threeRm && !readOnly ? sets.find((s) => s.rpe == null && (s.side === null || s.side === 'right')) : undefined;
 
-  // What each box holds (see fillRows); a tick saves exactly what the boxes show.
+  // What each box holds (see fillRows).
   const { rows } = fillRows(item, kind, sets, lastWeight, weights, reps);
   const nextIndex = rows.find((r) => !r.isLogged)?.index ?? null;
 
   const log = (row: (typeof rows)[number]) => {
-    if (showsWeight) {
-      const empty = sides.map((side) => `${row.index}:${side ?? ''}`).filter((key) => num(row.weight[key] ?? '') == null);
-      if (empty.length) {
-        haptic.error();
-        setMissing(new Set(empty));
-        return;
-      }
-    }
-    const send = () => onLog(setEntries(item, kind, row, sides));
+    // A corrected set keeps its effort answer.
+    const send = () => onLog(setEntries(item, kind, row, sides).map((e) => ({ ...e, rpe: sets.find((x) => x.index === e.index && x.side === e.side)?.rpe ?? null })));
     const heaviest = showsWeight ? Math.max(...sides.map((side) => num(row.weight[`${row.index}:${side ?? ''}`] ?? '') ?? 0)) : 0;
     if (best != null && best > 0 && heaviest > best * OUTLIER_RATIO) {
       haptic.warning();
@@ -388,6 +381,68 @@ function SetRows({
     }
     send();
   };
+
+  /**
+   * A weighted set is logged when the athlete leaves its row (another field, the
+   * keypad's Done, or a tap elsewhere) with a weight and reps in it, which starts
+   * the rest. Moving between the boxes of one row doesn't log it yet. A logged set
+   * whose numbers were changed is saved again.
+   */
+  const latest = useRef(rows);
+  useEffect(() => {
+    latest.current = rows;
+  });
+  const focusedRow = useRef<number | null>(null);
+  const pending = useRef<ReturnType<typeof setTimeout> | null>(null);
+  useEffect(() => () => {
+    if (pending.current) clearTimeout(pending.current);
+  }, []);
+  const commitRow = (index: number) => {
+    const row = latest.current.find((r) => r.index === index);
+    if (!row || readOnly) return;
+    const weightsOk = sides.every((side) => num(row.weight[`${index}:${side ?? ''}`] ?? '') != null);
+    const repsOk = num(row.reps) != null && num(row.reps)! > 0;
+    if (!weightsOk || !repsOk) return;
+    if (row.isLogged) {
+      const same = sides.every((side) => {
+        const set = sets.find((x) => x.index === index && x.side === side);
+        return set?.weight === num(row.weight[`${index}:${side ?? ''}`] ?? '') && set?.reps === num(row.reps);
+      });
+      if (same) return;
+    }
+    log(row);
+  };
+  const onFocusRow = (index: number) => {
+    focusedRow.current = index;
+    if (pending.current) clearTimeout(pending.current);
+    pending.current = null;
+  };
+  const onBlurRow = (index: number) => {
+    focusedRow.current = null;
+    if (pending.current) clearTimeout(pending.current);
+    // A moment for focus to land on the row's other box before deciding.
+    pending.current = setTimeout(() => {
+      pending.current = null;
+      if (focusedRow.current !== index) commitRow(index);
+    }, 120);
+  };
+  const confirmRemove = (index: number) =>
+    Alert.alert(`Remove set ${index + 1}?`, 'Its weight and reps are cleared, so you can log it again.', [
+      { text: 'Cancel', style: 'cancel' },
+      {
+        text: 'Remove',
+        style: 'destructive',
+        onPress: () => {
+          const keys = sides.map((side) => `${index}:${side ?? ''}`);
+          const nextWeights = Object.fromEntries(Object.entries(weights).filter(([k]) => !keys.includes(k)));
+          const nextReps = Object.fromEntries(Object.entries(reps).filter(([k]) => k !== String(index)));
+          setWeightsState(nextWeights);
+          setRepsState(nextReps);
+          onDraft?.({ weights: nextWeights, reps: nextReps });
+          sides.forEach((side) => onDelete(index, side));
+        },
+      },
+    ]);
 
   return (
     <View style={{ paddingLeft: 36, paddingTop: 12, gap: 6 }}>
@@ -401,18 +456,24 @@ function SetRows({
             ))
           : null}
         <Text style={[s.colHead, s.flexCol]}>{showsReps ? 'REPS' : 'TARGET'}</Text>
-        <Text style={[s.colHead, s.doneCol]}>DONE</Text>
+        {auto ? null : <Text style={[s.colHead, s.doneCol]}>DONE</Text>}
       </View>
 
       {rows.map((row) => {
         const isNext = row.index === nextIndex && !readOnly;
         return (
           <View key={row.index} style={[s.setRow, row.isLogged && s.setRowDone, isNext && s.setRowNext]}>
-            <Text style={[s.setLabel, s.setCol, row.isLogged && { color: colors.gold }]}>{row.index + 1}</Text>
+            {auto && row.isLogged && !readOnly ? (
+              <Pressable onPress={() => confirmRemove(row.index)} hitSlop={8} style={[s.setCol, { alignItems: 'center' }]} accessibilityRole="button" accessibilityLabel={`Set ${row.index + 1} logged. Remove it`}>
+                <CheckSm width={14} height={14} />
+              </Pressable>
+            ) : (
+              <Text style={[s.setLabel, s.setCol, row.isLogged && { color: colors.gold }]}>{row.index + 1}</Text>
+            )}
             {showsWeight
               ? sides.map((side) => {
                   const key = `${row.index}:${side ?? ''}`;
-                  return row.isLogged || readOnly ? (
+                  return readOnly || (row.isLogged && !auto) ? (
                     <Text key={key} style={[s.cell, s.flexCol, row.isLogged && s.cellDone]}>
                       {row.weight[key] || '—'}
                     </Text>
@@ -427,14 +488,16 @@ function SetRows({
                       returnKeyType="done"
                       selectTextOnFocus
                       selectionColor={colors.gold}
-                      style={[s.input, s.flexCol, missing.has(key) && s.inputMissing]}
+                      onFocus={() => onFocusRow(row.index)}
+                      onBlur={() => onBlurRow(row.index)}
+                      style={[s.input, s.flexCol, row.isLogged && s.inputDone]}
                       accessibilityLabel={`Set ${row.index + 1}${side ? ` ${side}` : ''} weight in pounds`}
                     />
                   );
                 })
               : null}
             {showsReps ? (
-              row.isLogged || readOnly ? (
+              readOnly || (row.isLogged && !auto) ? (
                 <Text style={[s.cell, s.flexCol, row.isLogged && s.cellDone]}>{row.reps || '—'}</Text>
               ) : (
                 <TextInput
@@ -446,7 +509,9 @@ function SetRows({
                   returnKeyType="done"
                   selectTextOnFocus
                   selectionColor={colors.gold}
-                  style={[s.input, s.flexCol]}
+                  onFocus={auto ? () => onFocusRow(row.index) : undefined}
+                  onBlur={auto ? () => onBlurRow(row.index) : undefined}
+                  style={[s.input, s.flexCol, row.isLogged && auto && s.inputDone]}
                   accessibilityLabel={`Set ${row.index + 1} reps`}
                 />
               )
@@ -455,6 +520,7 @@ function SetRows({
                 {rx.target ? `${rx.target.max} ${rx.unit === 'reps' ? 'reps' : rx.unit}${rx.perSide ? ' each' : ''}` : rx.text}
               </Text>
             )}
+            {auto ? null : (
             <Pressable
               onPress={() => (row.isLogged ? sides.forEach((side) => onDelete(row.index, side)) : log(row))}
               disabled={readOnly}
@@ -465,21 +531,23 @@ function SetRows({
             >
               <Check checked={row.isLogged} highlight={isNext} />
             </Pressable>
+            )}
           </View>
         );
       })}
 
-      {missing.size ? <Text style={s.missingText}>Enter the weight you lifted, then tap ✓.</Text> : null}
       {!readOnly && nextIndex !== null ? (
         <Text style={s.help}>
           {showsWeight
-            ? source === 'suggested'
-              ? 'Filled in with your suggested weight. Change any number, then tap ✓ to log it. Tap a gold ✓ to undo.'
-              : source === 'last'
-              ? 'Filled in from last time and your previous set. Change any number, then tap ✓ to log it. Tap a gold ✓ to undo.'
-              : source === 'starting'
-              ? 'A starting weight for your first time. Change it to what you lift, then tap ✓; we’ll fill in yours next time.'
-              : 'Type the weight you lift. Later sets copy it; change any number, then tap ✓ to log it.'
+            ? `${
+                source === 'suggested'
+                  ? 'Filled in with your suggested weight.'
+                  : source === 'last'
+                  ? 'Filled in from last time and your previous set.'
+                  : source === 'starting'
+                  ? 'A starting weight for your first time.'
+                  : 'Type the weight you lift; later sets copy it.'
+              } Tap the reps, adjust if needed, then tap away: the set logs and your rest starts.`
             : 'Tap ✓ when the set is done. Tap a gold ✓ to undo.'}
         </Text>
       ) : null}
@@ -522,12 +590,12 @@ const s = StyleSheet.create({
   divided: { borderTopWidth: 1, borderTopColor: colors.divider, marginTop: 14 },
   compact: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingTop: 12 },
   compactBody: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: 4 },
-  compactName: { flex: 1, fontFamily: fonts.regular, fontSize: 15, color: colors.text },
+  compactName: { flex: 1, fontFamily: fonts.bold, fontSize: 17, color: colors.text },
   struck: { color: colors.textHint, textDecorationLine: 'line-through' },
   compactRx: { fontFamily: fonts.regular, fontSize: 13, color: colors.textHint },
 
   head: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingTop: 14 },
-  name: { fontFamily: fonts.bold, fontSize: 16, color: colors.text },
+  name: { fontFamily: fonts.extrabold, fontSize: 21, lineHeight: 26, color: colors.text },
   tag: { fontFamily: fonts.semibold, fontSize: 11, color: colors.practice, paddingTop: 2 },
   meta: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', paddingLeft: 36, paddingTop: 10 },
   rx: { fontFamily: fonts.extrabold, fontSize: 15, color: colors.gold },
@@ -547,8 +615,6 @@ const s = StyleSheet.create({
   setLabel: { fontFamily: fonts.bold, fontSize: 13, color: colors.textCaption },
   cell: { height: 42, lineHeight: 42, textAlign: 'center', fontFamily: fonts.regular, fontSize: 15, color: colors.textSoft },
   cellDone: { fontFamily: fonts.bold, color: colors.text },
-  inputMissing: { borderColor: colors.danger },
-  missingText: { fontFamily: fonts.semibold, fontSize: 12, color: colors.dangerText, paddingTop: 2 },
   help: { fontFamily: fonts.regular, fontSize: 12, lineHeight: 17, color: colors.textHint, paddingTop: 4 },
   input: {
     flex: 1,

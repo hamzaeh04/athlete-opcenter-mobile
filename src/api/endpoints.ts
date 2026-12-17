@@ -1,5 +1,4 @@
 import { request } from './client';
-import type { TokenPair } from './tokens';
 import type { ApiProfile, ApiSport, Me, ProfilePatch } from './types';
 import type { FoodItem, FoodSearch, NutritionGuide } from './nutritionTypes';
 import type { ApiCustomMetric, ApiEvent, ApiEventInput, ApiMetricEntry, ProgressOverview, SkillPlanInput, SkillsOverview, ActiveSkillPlan } from './m3Types';
@@ -7,16 +6,7 @@ import type { ArmCareItem, Environment, FormVideo, Mutation, SwapOption, SyncRes
 
 /** One function per API route the app calls (backend/README.md lists them). */
 export const api = {
-  signUp: (email: string, password: string) =>
-    request<TokenPair>('/v1/auth/sign-up', { method: 'POST', body: { email, password }, auth: false }),
-  signIn: (email: string, password: string) =>
-    request<TokenPair>('/v1/auth/token', { method: 'POST', body: { email, password }, auth: false }),
-  signInWithApple: (idToken: string) => request<TokenPair>('/v1/auth/apple', { method: 'POST', body: { idToken }, auth: false }),
-  signInWithGoogle: (idToken: string) => request<TokenPair>('/v1/auth/google', { method: 'POST', body: { idToken }, auth: false }),
-  forgotPassword: (email: string) => request<void>('/v1/auth/password/forgot', { method: 'POST', body: { email }, auth: false }),
-  resetPassword: (token: string, password: string) =>
-    request<{ reset: true }>('/v1/auth/password/reset', { method: 'POST', body: { token, password }, auth: false }),
-
+  // Sign-up, sign-in, Google/Apple and password reset are Firebase Auth's (src/state/session.tsx).
   sports: () => request<ApiSport[]>('/v1/sports', { auth: false }),
 
   /** Emails the 6-digit code (or keeps the live one unless `resend`). */

@@ -1,13 +1,16 @@
+import { initializeApp } from 'firebase/app';
+import {
+  browserSessionPersistence,
+  connectAuthEmulator,
+  initializeAuth,
+  signInWithEmailAndPassword,
+  signOut as firebaseSignOut,
+} from 'firebase/auth';
+
 /** The API's origin, per build mode: .env.development, .env.staging, .env.production. */
 export const API_URL = (import.meta.env.VITE_API_URL as string | undefined) ?? 'http://localhost:3000';
 /** The server's base path: every route is under it (backend src/config/paths.ts). */
 export const API_BASE_PATH = '/athlete-op';
-
-interface TokenPair {
-  accessToken: string;
-  refreshToken: string;
-  expiresIn: number;
-}
 
 export class ApiError extends Error {
   readonly status: number;
@@ -20,22 +23,33 @@ export class ApiError extends Error {
   }
 }
 
-// The tab's session only: closing the tab signs the admin out.
-const STORAGE_KEY = 'aoc-admin-tokens';
-let tokens: TokenPair | null = JSON.parse(sessionStorage.getItem(STORAGE_KEY) ?? 'null');
+/**
+ * The admin signs in with Firebase Auth (the same accounts as the app; the
+ * API checks the admin role). Kept for this tab only: closing it signs out.
+ */
+const firebase = initializeApp({
+  apiKey: import.meta.env.VITE_FIREBASE_API_KEY,
+  authDomain: import.meta.env.VITE_FIREBASE_AUTH_DOMAIN,
+  projectId: import.meta.env.VITE_FIREBASE_PROJECT_ID,
+  storageBucket: import.meta.env.VITE_FIREBASE_STORAGE_BUCKET,
+  messagingSenderId: import.meta.env.VITE_FIREBASE_MESSAGING_SENDER_ID,
+  appId: import.meta.env.VITE_FIREBASE_APP_ID,
+});
+const auth = initializeAuth(firebase, { persistence: browserSessionPersistence });
+if (import.meta.env.VITE_FIREBASE_EMULATOR === '1') connectAuthEmulator(auth, 'http://127.0.0.1:9099', { disableWarnings: true });
 
-function saveTokens(next: TokenPair | null) {
-  tokens = next;
-  if (next) sessionStorage.setItem(STORAGE_KEY, JSON.stringify(next));
-  else sessionStorage.removeItem(STORAGE_KEY);
+/** Whether this tab has a signed-in Firebase user (after Firebase has restored it). */
+export async function hasSession(): Promise<boolean> {
+  await auth.authStateReady();
+  return auth.currentUser !== null;
 }
 
-export const hasTokens = () => tokens !== null;
-
-async function send(path: string, init: RequestInit & { json?: unknown } = {}): Promise<Response> {
+async function send(path: string, init: RequestInit & { json?: unknown } = {}, forceToken = false): Promise<Response> {
   const headers = new Headers(init.headers);
   if (init.json !== undefined) headers.set('Content-Type', 'application/json');
-  if (tokens) headers.set('Authorization', `Bearer ${tokens.accessToken}`);
+  await auth.authStateReady();
+  const token = await auth.currentUser?.getIdToken(forceToken);
+  if (token) headers.set('Authorization', `Bearer ${token}`);
   return fetch(`${API_URL}${API_BASE_PATH}${path}`, { ...init, headers, body: init.json !== undefined ? JSON.stringify(init.json) : init.body });
 }
 
@@ -45,40 +59,29 @@ async function toError(res: Response): Promise<ApiError> {
   return new ApiError(res.status, message, body.errorCode);
 }
 
-// One refresh at a time: refresh tokens work once, so two parallel refreshes would sign the admin out.
-let refreshing: Promise<boolean> | null = null;
-function refresh(): Promise<boolean> {
-  refreshing ??= (async () => {
-    if (!tokens) return false;
-    const res = await send('/v1/auth/token/refresh', { method: 'POST', json: { refreshToken: tokens.refreshToken } });
-    if (!res.ok) {
-      saveTokens(null);
-      return false;
-    }
-    saveTokens(await res.json());
-    return true;
-  })().finally(() => {
-    refreshing = null;
-  });
-  return refreshing;
-}
-
-/** A JSON request to the API, refreshing the access token once if it expired. */
+/** A JSON request to the API with the Firebase ID token; a refused token is renewed once. */
 export async function api<T>(path: string, init: RequestInit & { json?: unknown } = {}): Promise<T> {
   let res = await send(path, init);
-  if (res.status === 401 && tokens && (await refresh())) res = await send(path, init);
+  if (res.status === 401 && auth.currentUser) res = await send(path, init, true);
   if (!res.ok) throw await toError(res);
   return (res.status === 204 ? undefined : await res.json()) as T;
 }
 
+const SIGN_IN_ERRORS: Record<string, string> = {
+  'auth/invalid-credential': 'Wrong email or password.',
+  'auth/too-many-requests': 'Too many attempts. Wait a few minutes and try again.',
+  'auth/network-request-failed': "Can't reach Firebase. Check your connection.",
+};
+
 export async function signIn(email: string, password: string): Promise<void> {
-  const res = await send('/v1/auth/token', { method: 'POST', json: { email, password } });
-  if (!res.ok) throw await toError(res);
-  saveTokens(await res.json());
+  try {
+    await signInWithEmailAndPassword(auth, email.trim(), password);
+  } catch (error) {
+    const code = (error as { code?: string }).code ?? '';
+    throw new ApiError(401, SIGN_IN_ERRORS[code] ?? 'Sign-in failed.', code);
+  }
 }
 
 export async function signOut(): Promise<void> {
-  const current = tokens;
-  saveTokens(null);
-  if (current) await send('/v1/auth/token/revoke', { method: 'POST', json: { refreshToken: current.refreshToken } }).catch(() => undefined);
+  await firebaseSignOut(auth).catch(() => undefined);
 }
