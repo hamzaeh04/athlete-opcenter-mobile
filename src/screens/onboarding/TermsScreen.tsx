@@ -6,7 +6,7 @@ import { useStepBack } from './useStepBack';
 import type { RootStackParamList } from '../../navigation/types';
 import { colors, fonts, radii } from '../../theme';
 import { FormError, PrimaryButton } from '../../components/ui';
-import { Badge, GoldCheck, StepScreen, StepTitle, onboardingStyles } from '../../components/onboarding';
+import { GoldCheck, StepScreen, StepTitle, onboardingStyles } from '../../components/onboarding';
 import { useOnboarding } from '../../state/onboarding';
 import { useSession } from '../../state/session';
 import { useSubmit } from '../../state/useSubmit';
@@ -64,7 +64,6 @@ export default function TermsScreen({ navigation }: Props) {
       <View style={s.summary}>
         <View style={s.summaryHead}>
           <Text style={onboardingStyles.eyebrow}>Terms summary</Text>
-          <Badge label="Client-supplied copy" />
         </View>
         <ScrollView nestedScrollEnabled indicatorStyle="white" style={{ marginTop: 14 }} contentContainerStyle={{ paddingRight: 18 }}>
           {SECTIONS.map((sec, i) => (

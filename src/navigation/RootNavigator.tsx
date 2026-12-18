@@ -1,4 +1,4 @@
-import { useEffect } from 'react';
+import { useEffect, useRef } from 'react';
 import { DarkTheme, NavigationContainer, createNavigationContainerRef } from '@react-navigation/native';
 import { createNativeStackNavigator } from '@react-navigation/native-stack';
 import { createBottomTabNavigator } from '@react-navigation/bottom-tabs';
@@ -109,10 +109,22 @@ export default function RootNavigator({ initialRouteName }: { initialRouteName: 
     if (current && !AUTH_ROUTES.includes(current as keyof RootStackParamList)) navigationRef.reset({ index: 0, routes: [{ name: 'Login' }] });
   }, [status]);
 
+  // Navigation callbacks read this ref: a reset right after the account updates
+  // would otherwise see the previous render's value and bounce back to the paywall.
+  const lockedRef = useRef(locked);
+  const wasLocked = useRef(locked);
+
   useEffect(() => {
-    if (!locked || !navigationRef.isReady()) return;
+    lockedRef.current = locked;
+    if (!navigationRef.isReady()) return;
     const current = navigationRef.getCurrentRoute()?.name;
-    if (current && !OPEN_WITHOUT_SUBSCRIPTION.includes(current as keyof RootStackParamList)) navigationRef.reset({ index: 0, routes: [{ name: 'Paywall' }] });
+    if (locked) {
+      if (current && !OPEN_WITHOUT_SUBSCRIPTION.includes(current as keyof RootStackParamList)) navigationRef.reset({ index: 0, routes: [{ name: 'Paywall' }] });
+    } else if (wasLocked.current && current === 'Paywall') {
+      // Just subscribed (or granted access): the paywall has nothing to go back to, so open the app.
+      navigationRef.reset({ index: 0, routes: [{ name: 'Main' }] });
+    }
+    wasLocked.current = locked;
   }, [locked, me]);
 
   return (
@@ -120,11 +132,12 @@ export default function RootNavigator({ initialRouteName }: { initialRouteName: 
       ref={navigationRef}
       theme={theme}
       onReady={() => {
-        if (locked) navigationRef.reset({ index: 0, routes: [{ name: 'Paywall' }] });
+        if (lockedRef.current) navigationRef.reset({ index: 0, routes: [{ name: 'Paywall' }] });
       }}
       onStateChange={() => {
         const current = navigationRef.getCurrentRoute()?.name;
-        if (locked && current && !OPEN_WITHOUT_SUBSCRIPTION.includes(current as keyof RootStackParamList)) navigationRef.reset({ index: 0, routes: [{ name: 'Paywall' }] });
+        if (lockedRef.current && current && !OPEN_WITHOUT_SUBSCRIPTION.includes(current as keyof RootStackParamList))
+          navigationRef.reset({ index: 0, routes: [{ name: 'Paywall' }] });
       }}
     >
       <Stack.Navigator initialRouteName={initialRouteName} screenOptions={{ headerShown: false, contentStyle: { backgroundColor: colors.bg } }}>

@@ -18,6 +18,8 @@ export type WorkoutSummaryParams = {
   unlocked?: string;
   /** Overrides the "Workout complete" heading (e.g. after a 3RM test). */
   title?: string;
+  /** False when the workout was finished early and doesn't count toward the streak. */
+  counted?: boolean;
   /** The finished workout's name (it may not be today's, e.g. yesterday's resumed). */
   planTitle?: string;
   /** Lifts below the athlete's best this time: they come back in the next workout. */

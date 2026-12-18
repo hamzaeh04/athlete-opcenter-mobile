@@ -45,7 +45,8 @@ type Ctx = {
   offers: PlanOffer[] | null;
   loadOffers: () => Promise<PlanOffer[]>;
   /** Runs the store purchase; 'cancelled' when the athlete backs out. */
-  purchase: (plan: Plan) => Promise<'done' | 'cancelled'>;
+  /** 'pending': the store accepted the purchase but the server hasn't confirmed it yet (checking continues in the background). */
+  purchase: (plan: Plan) => Promise<'done' | 'pending' | 'cancelled'>;
   /** Restores store purchases on this account; true when a subscription was found. */
   restorePurchases: () => Promise<boolean>;
   /** The bell: unread reminders, refreshed on focus. */
@@ -76,6 +77,9 @@ const DEFAULT_PREFS: ApiNotificationPrefs = { workout: true, reminderTime: '17:0
 /** The store confirmed a purchase; the API learns of it from RevenueCat's webhook, normally within seconds. */
 const WEBHOOK_WAIT_TRIES = 8;
 const WEBHOOK_WAIT_MS = 1500;
+/** After the first wait, keep checking in the background (about 2 more minutes). */
+const WEBHOOK_LATE_TRIES = 24;
+const WEBHOOK_LATE_MS = 5000;
 const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 
 export function AccountProvider({ children }: { children: ReactNode }) {
@@ -206,7 +210,16 @@ export function AccountProvider({ children }: { children: ReactNode }) {
           await sleep(WEBHOOK_WAIT_MS);
           next = await refresh();
         }
-        return 'done';
+        if (next?.billing.premium || !next?.billing.premiumRequired) return 'done';
+        // Slow webhook: tell the athlete, and keep checking for a while longer.
+        void (async () => {
+          for (let i = 0; i < WEBHOOK_LATE_TRIES; i++) {
+            await sleep(WEBHOOK_LATE_MS);
+            const later = await refresh().catch(() => null);
+            if (later?.billing.premium) return;
+          }
+        })();
+        return 'pending';
       },
       restorePurchases: async () => {
         const info = await restoreInStore();

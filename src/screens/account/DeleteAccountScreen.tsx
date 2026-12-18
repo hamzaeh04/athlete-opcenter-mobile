@@ -63,7 +63,10 @@ export default function DeleteAccountScreen({ navigation }: Props) {
       await scheduleDeletion();
       navigation.reset({ index: 0, routes: [{ name: 'DeletionScheduled' }] });
     } catch (e) {
-      setError(errorMessage(authError(e)));
+      const code = (e as { code?: string } | null)?.code;
+      // This screen only asks for the password, so the generic "email and password" message would mislead.
+      if (code === 'auth/wrong-password' || code === 'auth/invalid-credential') setError('That password isn’t right. Try again.');
+      else setError(errorMessage(authError(e)));
     } finally {
       setBusy(false);
     }

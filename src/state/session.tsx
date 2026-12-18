@@ -175,13 +175,25 @@ export function SessionProvider({ children }: { children: ReactNode }) {
         if (stale.current && !result.cached && result.status !== 'offline') applyRestored(result);
       });
     };
-    const sub = AppState.addEventListener('change', (state) => state === 'active' && recheck());
+    // Back in the foreground while signed in: pick up subscription and deletion changes made elsewhere.
+    const refetch = () => {
+      if (stale.current || !meRef.current) return;
+      api
+        .me()
+        .then((next) => meRef.current && next.profile && applyMe(next))
+        .catch(() => undefined);
+    };
+    const sub = AppState.addEventListener('change', (state) => {
+      if (state !== 'active') return;
+      recheck();
+      refetch();
+    });
     const interval = setInterval(recheck, 30_000);
     return () => {
       sub.remove();
       clearInterval(interval);
     };
-  }, [applyRestored]);
+  }, [applyRestored, applyMe]);
 
   useEffect(
     () =>

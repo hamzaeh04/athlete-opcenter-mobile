@@ -201,6 +201,7 @@ export default function WorkoutScreen({ navigation, route }: Props) {
       volume: summary?.volume ?? 0,
       prs: (summary?.prs ?? []).map((pr) => ({ lift: pr.name, value: pr.weight, delta: pr.weight - pr.previous })),
       title: session?.bonus ? 'Bonus mobility complete' : undefined,
+      counted: summary?.counted ?? true,
       planTitle: plan.title,
       redo: (summary?.tests ?? []).filter((t) => t.status === 'failed').map((t) => ({ lift: t.name, value: t.weight, best: t.best })),
     });

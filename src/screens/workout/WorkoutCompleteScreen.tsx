@@ -17,7 +17,7 @@ import { CheckLg, GaugeGold, TrophyWhite, TrophyXs } from '../../assets/icons';
 type Props = NativeStackScreenProps<RootStackParamList, 'WorkoutComplete'>;
 
 export default function WorkoutCompleteScreen({ navigation, route }: Props) {
-  const { minutes, sets, volume, prs, title, unlocked, planTitle: finishedTitle, redo = [] } = route.params;
+  const { minutes, sets, volume, prs, title, unlocked, planTitle: finishedTitle, redo = [], counted = true } = route.params;
   const pr = prs[0];
   const training = useTraining();
   const block = useSession().me?.profile?.program.currentBlock ?? 'foundation';
@@ -47,7 +47,7 @@ export default function WorkoutCompleteScreen({ navigation, route }: Props) {
               </LinearGradient>
             </View>
           </SlideUp>
-          <Text style={s.title}>{title ? `${title} saved` : 'Workout complete'}</Text>
+          <Text style={s.title}>{title ? `${title} saved` : counted ? 'Workout complete' : 'Workout saved'}</Text>
           <Text style={s.sub}>
             {title ?? planTitle} · {blockLabel}
           </Text>

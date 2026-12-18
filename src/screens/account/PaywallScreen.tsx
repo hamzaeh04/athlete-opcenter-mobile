@@ -37,7 +37,10 @@ export default function PaywallScreen({ navigation, route }: Props) {
   const [busy, setBusy] = useState<'buy' | 'restore' | null>(null);
   const [loadError, setLoadError] = useState<string | null>(null);
   const close = () => (navigation.canGoBack() ? navigation.goBack() : navigation.reset({ index: 0, routes: [{ name: 'Main' }] }));
-  const done = () => navigation.reset({ index: 0, routes: [{ name: 'Main' }] });
+  // When locked, the navigator opens the app itself as soon as the account shows the subscription.
+  const done = () => {
+    if (!locked) navigation.reset({ index: 0, routes: [{ name: 'Main' }] });
+  };
 
   useEffect(() => {
     if (offers) return;
@@ -55,6 +58,11 @@ export default function PaywallScreen({ navigation, route }: Props) {
     try {
       const result = await purchase(plan);
       if (result === 'done') done();
+      else if (result === 'pending')
+        Alert.alert(
+          'Purchase received',
+          'Your subscription is being activated. This usually takes a few seconds; the app opens as soon as it is ready. If it takes longer, tap Restore purchases.',
+        );
     } catch (error) {
       Alert.alert('Purchase failed', errorMessage(error));
     } finally {

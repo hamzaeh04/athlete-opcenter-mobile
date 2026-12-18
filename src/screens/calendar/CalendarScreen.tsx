@@ -89,7 +89,7 @@ export default function CalendarScreen({ navigation }: Props) {
                 const list = byDay[key] ?? [];
                 const isSel = key === selected;
                 const dots = list.slice(0, 3).map((e, i) => (
-                  <View key={i} style={[s.dot, { backgroundColor: isSel ? colors.bg : EVENT_TYPES[e.type].color }]} />
+                  <View key={i} style={[s.dot, { backgroundColor: EVENT_TYPES[e.type].color }, isSel && s.dotOnGold]} />
                 ));
                 return isSel ? (
                   <LinearGradient key={di} {...goldDiagonal} style={[s.cell, s.cellSel]}>
@@ -188,6 +188,7 @@ const s = StyleSheet.create({
   cellNumSel: { fontFamily: fonts.black, color: colors.bg },
   dots: { flexDirection: 'row', gap: 3, height: 6 },
   dot: { width: 6, height: 6, borderRadius: 3 },
+  dotOnGold: { borderWidth: 1, borderColor: colors.bg },
   legend: { flexDirection: 'row', flexWrap: 'wrap', gap: 14, paddingTop: 14, paddingBottom: 18 },
   legendItem: { flexDirection: 'row', alignItems: 'center', gap: 6 },
   legendDot: { width: 8, height: 8, borderRadius: 4 },

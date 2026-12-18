@@ -45,7 +45,8 @@ export function StepScreen({
           )}
         </View>
       </View>
-      <KeyboardAvoidingView style={{ flex: 1 }} behavior="padding">
+      {/* Android resizes the window for the keyboard itself; padding on top of that pushed the footer over the fields. */}
+      <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
         <ScrollView
           contentContainerStyle={s.body}
           showsVerticalScrollIndicator={false}

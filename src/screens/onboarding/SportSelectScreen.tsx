@@ -43,7 +43,7 @@ export default function SportSelectScreen({ navigation }: Props) {
         </>
       }
     >
-      <StepTitle title="What sport do you play?" subtitle="Pick one. You can change it later in Edit Profile." />
+      <StepTitle title="What sport do you play?" subtitle="Pick one. You can change it later in Settings." />
 
       {SPORT_ORDER.map((id) => {
         const sport = SPORTS[id];

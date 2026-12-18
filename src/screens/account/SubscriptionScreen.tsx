@@ -1,12 +1,13 @@
-import { useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { Alert, Linking, Platform, Pressable, StyleSheet, Text, View } from 'react-native';
+import { useFocusEffect } from '@react-navigation/native';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 
 import type { RootStackParamList } from '../../navigation/types';
 import { colors, fonts } from '../../theme';
 import { OutlineButton } from '../../components/ui';
 import { AppScreen, Card, GlowCard, LinkText } from '../../components/app';
-import { errorMessage } from '../../state/session';
+import { errorMessage, useSession } from '../../state/session';
 import { longDate, useAccount } from '../../state/account';
 import { CheckGreenXs, ClockGrey, CrownGold, LockBlue, WarningOrangeSm } from '../../assets/icons';
 
@@ -19,15 +20,27 @@ const STORE_NAMES: Record<string, string> = {
   app_store: 'App Store',
   mac_app_store: 'App Store',
   play_store: 'Google Play',
-  stripe: 'the web',
+  stripe: 'web',
   promotional: 'AthleteOpCenter',
   admin: 'AthleteOpCenter',
-  test_store: 'the test store',
+  test_store: 'Test Store',
 };
 
 export default function SubscriptionScreen({ navigation }: Props) {
   const { state, restorePurchases } = useAccount();
+  const { refresh } = useSession();
   const [restoring, setRestoring] = useState(false);
+  // The status can change outside the app (renewal, billing problem, cancellation): check once each time the
+  // screen opens. `refresh` changes identity with the session, so it is read through a ref to run only on focus.
+  const refreshRef = useRef(refresh);
+  useEffect(() => {
+    refreshRef.current = refresh;
+  }, [refresh]);
+  useFocusEffect(
+    useCallback(() => {
+      refreshRef.current().catch(() => undefined);
+    }, []),
+  );
   const store = state.store ? (STORE_NAMES[state.store.toLowerCase()] ?? state.store) : Platform.OS === 'ios' ? 'App Store' : 'Google Play';
   const other = state.plan === 'annual' ? 'monthly' : 'annual';
   const granted = state.store === 'admin' || state.store === 'promotional';

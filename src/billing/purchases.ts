@@ -36,6 +36,15 @@ export const purchasesAvailable = Constants.executionEnvironment !== ExecutionEn
 
 let sdk: typeof import('react-native-purchases').default | null = null;
 let configuredFor: string | null = null;
+/** Resolves once configurePurchases has run, so offerings are never requested before the SDK exists. */
+let configuring: Promise<void> | null = null;
+let markConfigured: (() => void) | null = null;
+const configured = () => {
+  configuring ??= new Promise<void>((resolve) => {
+    markConfigured = resolve;
+  });
+  return configuring;
+};
 
 async function load() {
   if (!purchasesAvailable) throw new PurchasesUnavailable('Purchases need the AthleteOpCenter app build with its store keys.');
@@ -53,12 +62,14 @@ export async function configurePurchases(userId: string): Promise<void> {
   if (configuredFor === null) {
     Purchases.configure({ apiKey: storeKey(), appUserID: userId });
     configuredFor = userId;
-    return;
-  }
-  if (configuredFor !== userId) {
+    // Android finishes configuring on another thread; offerings asked for before then fail.
+    for (let i = 0; i < 100 && !(await Purchases.isConfigured()); i++) await new Promise((r) => setTimeout(r, 50));
+  } else if (configuredFor !== userId) {
     await Purchases.logIn(userId);
     configuredFor = userId;
   }
+  configured();
+  markConfigured?.();
 }
 
 export async function logOutPurchases(): Promise<void> {
@@ -84,6 +95,7 @@ const trialText = (pkg: PurchasesPackage): string | null => {
 /** The current offering's monthly and yearly packages, as set up in the RevenueCat dashboard. */
 export async function loadOffers(): Promise<PlanOffer[]> {
   const Purchases = await load();
+  await configured();
   const offerings = await Purchases.getOfferings();
   const packages = offerings.current?.availablePackages ?? [];
   const offers: PlanOffer[] = [];
@@ -105,6 +117,7 @@ export async function loadOffers(): Promise<PlanOffer[]> {
 /** Runs the store's purchase sheet. Resolves `null` when the athlete cancels. */
 export async function purchase(offer: PlanOffer): Promise<CustomerInfo | null> {
   const Purchases = await load();
+  await configured();
   try {
     const { customerInfo } = await Purchases.purchasePackage(offer.pkg);
     return customerInfo;
@@ -116,6 +129,7 @@ export async function purchase(offer: PlanOffer): Promise<CustomerInfo | null> {
 
 export async function restorePurchases(): Promise<CustomerInfo> {
   const Purchases = await load();
+  await configured();
   return Purchases.restorePurchases();
 }
 

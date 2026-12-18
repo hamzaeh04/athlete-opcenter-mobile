@@ -48,7 +48,7 @@ export default function DeletionScheduledScreen({ navigation }: Props) {
             <RefreshGold width={18} height={18} />
             <Text style={s.restoreTitle}>Restore your account?</Text>
           </View>
-          <Text style={s.restoreBody}>Your account is scheduled for deletion on {when}.</Text>
+          <Text style={s.restoreBody}>Restoring keeps everything: your program, workout history, calendar and nutrition logs.</Text>
           <GoldButton label={busy ? 'Restoring…' : 'Restore'} style={{ marginTop: 12 }} onPress={busy ? undefined : restoreNow} />
         </GlowCard>
       </View>

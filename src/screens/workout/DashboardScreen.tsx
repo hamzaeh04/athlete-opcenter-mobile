@@ -15,6 +15,7 @@ import { useProgress } from '../../state/progress';
 import { useSession } from '../../state/session';
 import { useAccount } from '../../state/account';
 import { useTraining } from '../../state/training';
+import { useNutrition, type Slot } from '../../state/nutrition';
 import { dateKey, EVENT_TYPES, parseKey, sortByStart, useCalendar } from '../../state/calendar';
 import type { IconComponent } from '../../assets/icons';
 import { Skeleton } from '../../components/Skeleton';
@@ -59,12 +60,13 @@ const BLOCK_LABEL: Record<string, string> = {
 };
 
 
-// Sample data until the nutrition API exists.
-const MEALS = [
-  { slot: 'PRE', meal: 'Oatmeal + banana', when: '1–2 hrs before' },
-  { slot: 'POST', meal: 'Chicken rice bowl', when: 'Within 30 min' },
-  { slot: 'DINNER', meal: 'Salmon + sweet potato', when: 'Evening' },
+/** The three meals the Home card shows, in this order, from today's guide. */
+const CARD_SLOTS: { slot: Slot; label: string }[] = [
+  { slot: 'pre', label: 'PRE' },
+  { slot: 'post', label: 'POST' },
+  { slot: 'dinner', label: 'DINNER' },
 ];
+const DAY_TYPE_LABEL = { strength: 'Strength day', speed: 'Speed day', rest: 'Rest day' } as const;
 
 /** "Monday" for a YYYY-MM-DD date. */
 function dayName(date: string) {
@@ -82,6 +84,7 @@ export default function DashboardScreen({ navigation }: Props) {
   const session = useSession();
   const { unread } = useAccount();
   const training = useTraining();
+  const nutrition = useNutrition();
   const apiProfile = session.me?.profile;
   const sports: SportId[] = profile.sports;
   // The chip moves the moment it's tapped; the server catches up behind it.
@@ -422,18 +425,24 @@ export default function DashboardScreen({ navigation }: Props) {
         <Card style={s.section}>
           <View style={s.rowBetween}>
             <Text style={s.cardTitle}>
-              Nutrition · <Text style={{ color: colors.gold }}>Strength day</Text>
+              Nutrition · <Text style={{ color: colors.gold }}>{DAY_TYPE_LABEL[nutrition.dayType]}</Text>
             </Text>
             <LinkText onPress={() => navigation.navigate('NutritionTab')}>All</LinkText>
           </View>
           <View style={s.meals}>
-            {MEALS.map((m) => (
-              <Pressable key={m.slot} style={({ pressed }) => [s.meal, pressed && s.pressed]} onPress={() => navigation.navigate('NutritionTab')}>
-                <Text style={s.mealSlot}>{m.slot}</Text>
-                <Text style={s.mealName}>{m.meal}</Text>
-                <Text style={s.mealWhen}>{m.when}</Text>
-              </Pressable>
-            ))}
+            {CARD_SLOTS.map(({ slot, label }) => {
+              const meal = nutrition.guide.find((m) => m.slot === slot);
+              if (!meal) return null;
+              return (
+                <Pressable key={slot} style={({ pressed }) => [s.meal, pressed && s.pressed]} onPress={() => navigation.navigate('NutritionTab')}>
+                  <Text style={s.mealSlot}>{label}</Text>
+                  <Text style={s.mealName} numberOfLines={2}>
+                    {meal.name}
+                  </Text>
+                  <Text style={s.mealWhen}>{meal.time}</Text>
+                </Pressable>
+              );
+            })}
           </View>
         </Card>
 
