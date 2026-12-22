@@ -1,6 +1,6 @@
 import { request } from './client';
 import type { ApiBilling, ApiInboxItem, ApiNotificationPrefs, ApiProfile, ApiSport, Me, ProfilePatch } from './types';
-import type { ApiFoodLogEntry, ApiFoodLogInput, FoodItem, FoodSearch, NutritionGuide } from './nutritionTypes';
+import type { ApiFoodLogEntry, ApiFoodLogInput, ApiMyRecipe, ApiMyRecipeInput, FoodDetail, FoodSearch, NutritionGuide, RecipeDetail } from './nutritionTypes';
 import type { ApiCustomMetric, ApiEvent, ApiEventInput, ApiMetricEntry, ProgressOverview, SkillPlanInput, SkillsOverview, ActiveSkillPlan } from './m3Types';
 import type { ArmCareItem, Environment, FormVideo, Mutation, SwapOption, SyncResponse, UpcomingPack, WorkoutDay } from './workoutTypes';
 
@@ -42,8 +42,15 @@ export const api = {
   /** Today's targets and meals (Spoonacular recipes when the server has a key, built-in meals otherwise). */
   nutritionGuide: (date?: string) => request<NutritionGuide>(`/v1/nutrition/guide${date ? `?date=${date}` : ''}`),
   foodSearch: (query: string) => request<FoodSearch>(`/v1/nutrition/foods?query=${encodeURIComponent(query)}`),
-  /** One food's macros for an amount (default 100 g). */
-  food: (id: number, amount = 100) => request<FoodItem>(`/v1/nutrition/foods/${id}?amount=${amount}&unit=g`),
+  food: (id: number, unit: string | null) =>
+    request<FoodDetail>(`/v1/nutrition/foods/${id}${unit ? `?unit=${encodeURIComponent(unit)}` : ''}`),
+  /** A meal guide recipe in full (ingredients, steps, nutrition per serving). */
+  recipe: (id: string) => request<RecipeDetail>(`/v1/nutrition/recipes/${encodeURIComponent(id)}`),
+  /** The athlete's own recipes. */
+  myRecipes: () => request<ApiMyRecipe[]>('/v1/nutrition/my-recipes'),
+  putMyRecipe: (id: string, recipe: ApiMyRecipeInput) =>
+    request<ApiMyRecipe>(`/v1/nutrition/my-recipes/${encodeURIComponent(id)}`, { method: 'PUT', body: recipe }),
+  deleteMyRecipe: (id: string) => request<void>(`/v1/nutrition/my-recipes/${encodeURIComponent(id)}`, { method: 'DELETE' }),
   /** What the athlete logged eating (the last 30 days). */
   foodLog: () => request<ApiFoodLogEntry[]>('/v1/nutrition/log'),
   putFoodLog: (id: string, entry: ApiFoodLogInput) => request<ApiFoodLogEntry>(`/v1/nutrition/log/${encodeURIComponent(id)}`, { method: 'PUT', body: entry }),

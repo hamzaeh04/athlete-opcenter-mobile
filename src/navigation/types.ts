@@ -1,5 +1,7 @@
 import type { NavigatorScreenParams } from '@react-navigation/native';
 
+import type { Slot as MealSlot } from '../state/nutrition';
+
 export type MainTabParamList = {
   Home: undefined;
   WorkoutTab: undefined;
@@ -59,6 +61,10 @@ export type RootStackParamList = {
   LogMetric: { metric?: string } | undefined;
   CustomMetric: { id?: string } | undefined;
   AddFood: undefined;
+  /** A meal guide recipe; `servings` is the suggested portion. */
+  Recipe: { recipeId: string; slot: MealSlot; servings?: number; name?: string };
+  /** New recipe, or edit one of the athlete's own. */
+  RecipeBuilder: { recipeId?: string } | undefined;
 
   Settings: undefined;
   EditProfile: undefined;

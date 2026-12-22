@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Image, Linking, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Image, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import Svg, { Defs, RadialGradient, Rect, Stop } from 'react-native-svg';
@@ -12,7 +12,7 @@ import { colors, fonts, goldHorizontal, radii } from '../../theme';
 import { PrimaryButton } from '../../components/ui';
 import { Card, GlowCard } from '../../components/app';
 import { GOAL_LABEL, useOnboarding } from '../../state/onboarding';
-import { GuideMeal, macroLine, Slot, SLOTS, useNutrition } from '../../state/nutrition';
+import { fmtServings, GuideMeal, macroLine, Slot, SLOTS, useNutrition } from '../../state/nutrition';
 import { EVENT_TYPES, sortByStart, useCalendar } from '../../state/calendar';
 import { useTraining } from '../../state/training';
 import type { IconComponent } from '../../assets/icons';
@@ -55,7 +55,12 @@ export default function NutritionScreen({ navigation, route }: Props) {
         })}
       </View>
       <ScrollView contentContainerStyle={s.body} showsVerticalScrollIndicator={false}>
-        {tab === 'guide' ? <Guide onLogged={() => setTab('log')} /> : null}
+        {tab === 'guide' ? (
+          <Guide
+            onLogged={() => setTab('log')}
+            onOpen={(m) => navigation.navigate('Recipe', { recipeId: m.recipeId, slot: m.slot, servings: m.servings, name: m.name })}
+          />
+        ) : null}
         {tab === 'log' ? <TodayLog onAdd={() => navigation.navigate('AddFood')} /> : null}
         {tab === 'timing' ? <Timing /> : null}
       </ScrollView>
@@ -63,11 +68,12 @@ export default function NutritionScreen({ navigation, route }: Props) {
   );
 }
 
-function Guide({ onLogged }: { onLogged: () => void }) {
+function Guide({ onLogged, onOpen }: { onLogged: () => void; onOpen: (m: GuideMeal) => void }) {
   const { state: profile } = useOnboarding();
   const { log, add, guide, targets, dayType } = useNutrition();
   const [expanded, setExpanded] = useState(false);
-  const isLogged = (m: GuideMeal) => log.some((l) => l.slot === m.slot && l.name === m.name);
+  // Logged from the card or the recipe screen (which adds the portion to the name).
+  const isLogged = (m: GuideMeal) => log.some((l) => l.slot === m.slot && l.name.startsWith(m.name));
   // Workout-related meals first; breakfast and lunch tuck under the fold.
   const primary = guide.filter((m) => m.slot === 'pre' || m.slot === 'post' || m.slot === 'dinner');
   const rest = guide.filter((m) => !primary.includes(m));
@@ -95,20 +101,24 @@ function Guide({ onLogged }: { onLogged: () => void }) {
         const logged = isLogged(m);
         return (
           <Card key={m.slot} style={s.meal}>
-            <MealTile tint={m.tint} image={m.image} />
+            <Pressable onPress={() => onOpen(m)} accessibilityRole="button" accessibilityLabel={`${m.name} recipe`}>
+              <MealTile tint={m.tint} image={m.image} />
+            </Pressable>
             <View style={{ flex: 1 }}>
               <Text style={s.mealSlot}>
                 {SLOTS.find((x) => x.id === m.slot)?.label}
               </Text>
-              <Text style={s.mealName}>{m.name}</Text>
+              <Pressable onPress={() => onOpen(m)} hitSlop={4}>
+                <Text style={s.mealName}>{m.name}</Text>
+              </Pressable>
               <Text style={s.mealMacros}>
+                {m.servings !== 1 ? `${fmtServings(m.servings)} · ` : ''}
                 {m.kcal} kcal · {macroLine(m)}
               </Text>
-              {m.sourceUrl ? (
-                <Pressable onPress={() => Linking.openURL(m.sourceUrl!).catch(() => undefined)} hitSlop={8} accessibilityRole="link">
-                  <Text style={s.recipeLink}>View recipe</Text>
-                </Pressable>
-              ) : null}
+              {m.sourceName ? <Text style={s.credit}>by {m.sourceName}</Text> : null}
+              <Pressable onPress={() => onOpen(m)} hitSlop={8} accessibilityRole="button">
+                <Text style={s.recipeLink}>View recipe & ingredients</Text>
+              </Pressable>
               {logged ? (
                 <View style={s.logged}>
                   <CheckGreenMd width={16} height={16} />
@@ -211,7 +221,7 @@ function TodayLog({ onAdd }: { onAdd: () => void }) {
                 <View style={{ flex: 1 }}>
                   <Text style={s.itemName}>{i.name}</Text>
                   <Text style={s.itemSub}>
-                    {i.source === 'guide' ? 'From Meal Guide · ' : i.source === 'custom' ? 'Custom · ' : ''}
+                    {i.source === 'guide' ? 'From Meal Guide · ' : i.source === 'recipe' ? 'My recipe · ' : i.source === 'custom' ? 'Custom · ' : ''}
                     {macroLine(i)}
                   </Text>
                 </View>
@@ -364,6 +374,7 @@ const s = StyleSheet.create({
   meal: { flexDirection: 'row', gap: 14, padding: 12, marginBottom: 10 },
   tile: { width: 84, height: 84, borderRadius: 16, overflow: 'hidden', borderWidth: 1, borderColor: 'rgba(255,255,255,0.06)', alignItems: 'center', justifyContent: 'center' },
   recipeLink: { fontFamily: fonts.bold, fontSize: 12, color: colors.gold, paddingTop: 6 },
+  credit: { fontFamily: fonts.regular, fontSize: 11, color: colors.textFaint, paddingTop: 2 },
   mealSlot: { fontFamily: fonts.extrabold, fontSize: 10, letterSpacing: 1.8, textTransform: 'uppercase', color: colors.gold },
   mealName: { fontFamily: fonts.extrabold, fontSize: 16, color: colors.text, paddingTop: 4 },
   mealMacros: { fontFamily: fonts.regular, fontSize: 12, color: colors.textCaption, paddingTop: 3 },

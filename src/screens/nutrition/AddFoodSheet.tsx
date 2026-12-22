@@ -1,19 +1,20 @@
-import { useEffect, useState } from 'react';
-import { ActivityIndicator, KeyboardAvoidingView, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import { useState } from 'react';
+import { ActivityIndicator, KeyboardAvoidingView, Linking, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 
 import type { RootStackParamList } from '../../navigation/types';
-import { api } from '../../api/endpoints';
-import type { FoodItem, FoodSearch } from '../../api/nutritionTypes';
+import type { FoodDetail, FoodResult } from '../../api/nutritionTypes';
 import { colors, fonts, radii } from '../../theme';
 import { SlideUp } from '../../components/SlideUp';
-import { PrimaryButton } from '../../components/ui';
+import { OutlineButton, PrimaryButton } from '../../components/ui';
 import { IconSquare } from '../../components/app';
 import { Chip } from '../../components/onboarding';
 import { FieldLabel, InputField } from '../../components/fields';
 import { macroLine, PRESETS, Slot, SLOTS, useNutrition } from '../../state/nutrition';
-import { CloseSm, Pencil, PlusGoldXs, Search } from '../../assets/icons';
+import type { MyRecipe } from '../../state/nutrition';
+import { CloseSm, Pencil, PlusGold, PlusGoldXs, Search } from '../../assets/icons';
+import { useFoodPick, useFoodSearch } from './useFoodSearch';
 
 type Props = NativeStackScreenProps<RootStackParamList, 'AddFood'>;
 
@@ -28,7 +29,7 @@ function defaultSlot(): Slot {
 
 export default function AddFoodSheet({ navigation }: Props) {
   const insets = useSafeAreaInsets();
-  const { add } = useNutrition();
+  const { add, recipes } = useNutrition();
   const [slot, setSlot] = useState<Slot>(defaultSlot);
   const [mode, setMode] = useState<'preset' | 'custom'>('preset');
   const [query, setQuery] = useState('');
@@ -36,44 +37,19 @@ export default function AddFoodSheet({ navigation }: Props) {
 
   const presets = PRESETS.filter((p) => p.name.toLowerCase().includes(query.trim().toLowerCase()));
 
-  // Foods from the database (Spoonacular, through our server): searched as you type, once there are 2 letters.
+  // Foods from Spoonacular: searched as you type; a food's numbers are looked up when it's tapped.
   const term = query.trim();
-  const [found, setFound] = useState<(FoodSearch & { term: string }) | null>(null);
-  const [searchFailed, setSearchFailed] = useState<string | null>(null);
-  const [picked, setPicked] = useState<{ food: FoodItem; grams: string } | null>(null);
-  const [loadingFood, setLoadingFood] = useState<number | null>(null);
-  useEffect(() => {
-    if (term.length < 2) return;
-    let active = true;
-    const timer = setTimeout(() => {
-      api
-        .foodSearch(term)
-        .then((res) => {
-          if (!active) return;
-          setSearchFailed(null);
-          setFound({ ...res, term });
-        })
-        .catch(() => active && setSearchFailed(term));
-    }, 450);
-    return () => {
-      active = false;
-      clearTimeout(timer);
-    };
-  }, [term]);
-  const results = found && found.term === term && found.configured ? found.results : [];
-  const searching = term.length >= 2 && found?.term !== term && searchFailed !== term;
-
-  const pick = (id: number) => {
-    setLoadingFood(id);
-    api
-      .food(id, 100)
-      .then((food) => setPicked({ food, grams: '100' }))
-      .catch(() => setSearchFailed(term))
-      .finally(() => setLoadingFood(null));
+  const search = useFoodSearch(term);
+  const results = search.results;
+  const { pick: lookUp, loading: lookingUp, error: pickError } = useFoodPick();
+  const [picked, setPicked] = useState<{ food: FoodDetail; grams: string } | null>(null);
+  const pick = async (food: FoodResult) => {
+    const detail = await lookUp(food);
+    if (detail) setPicked({ food: detail, grams: String(detail.portion?.grams ?? 100) });
   };
   const gramsNum = Number(picked?.grams) || 0;
   const scaled = picked
-    ? (['kcal', 'p', 'c', 'f'] as const).reduce((m, k) => ({ ...m, [k]: Math.round((picked.food[k] * gramsNum) / picked.food.amount) }), { kcal: 0, p: 0, c: 0, f: 0 })
+    ? (['kcal', 'p', 'c', 'f'] as const).reduce((m, k) => ({ ...m, [k]: Math.round((picked.food.per100[k] * gramsNum) / 100) }), { kcal: 0, p: 0, c: 0, f: 0 })
     : null;
   const addFood = () => {
     if (!picked || !scaled || gramsNum <= 0) return;
@@ -83,6 +59,12 @@ export default function AddFoodSheet({ navigation }: Props) {
 
   const addPreset = (p: (typeof PRESETS)[number]) => {
     add({ ...p, slot, source: 'preset' });
+    navigation.navigate('Main', { screen: 'NutritionTab', params: { tab: 'log' } });
+  };
+
+  const addRecipe = (r: MyRecipe) => {
+    if (!r.perServing) return;
+    add({ slot, name: r.name, ...r.perServing, source: 'recipe' });
     navigation.navigate('Main', { screen: 'NutritionTab', params: { tab: 'log' } });
   };
 
@@ -146,6 +128,7 @@ export default function AddFoodSheet({ navigation }: Props) {
                     <Text style={s.presetMacros}>
                       {p.kcal} kcal · {macroLine(p)}
                     </Text>
+                    <Text style={s.contents}>{p.contents}</Text>
                   </View>
                   <Pressable style={s.addBtn} onPress={() => addPreset(p)}>
                     <PlusGoldXs width={14} height={14} />
@@ -172,6 +155,19 @@ export default function AddFoodSheet({ navigation }: Props) {
                       <Text style={s.addText}>Add</Text>
                     </Pressable>
                   </View>
+                  {picked.food.portion ? (
+                    <View style={s.portions}>
+                      {[picked.food.portion, { label: '100 g', grams: 100 }].map((p) => (
+                        <Pressable
+                          key={p.label}
+                          onPress={() => setPicked((cur) => (cur ? { ...cur, grams: String(p.grams) } : cur))}
+                          style={[s.portionChip, gramsNum === p.grams && s.portionOn]}
+                        >
+                          <Text style={s.portionText}>{p.label === '100 g' ? p.label : `${p.label} · ${p.grams} g`}</Text>
+                        </Pressable>
+                      ))}
+                    </View>
+                  ) : null}
                   <Text style={s.presetMacros}>
                     {scaled.kcal} kcal · {macroLine(scaled)}
                   </Text>
@@ -181,24 +177,55 @@ export default function AddFoodSheet({ navigation }: Props) {
                 </View>
               ) : results.length ? (
                 <>
-                  <Text style={s.resultsLabel}>From the food database</Text>
+                  <Text style={s.resultsLabel}>More foods</Text>
                   {results.map((r, i) => (
-                    <Pressable key={r.id} style={[s.preset, i > 0 && s.divided]} onPress={() => pick(r.id)} disabled={loadingFood !== null}>
+                    <Pressable key={r.id} style={[s.preset, i > 0 && s.divided]} onPress={() => pick(r)} disabled={lookingUp !== null} accessibilityRole="button">
                       <View style={{ flex: 1 }}>
                         <Text style={s.presetName}>{r.name}</Text>
                         <Text style={s.presetMacros}>Tap to set the amount</Text>
                       </View>
-                      {loadingFood === r.id ? <ActivityIndicator color={colors.gold} /> : null}
+                      {lookingUp === r.id ? <ActivityIndicator color={colors.gold} /> : null}
                     </Pressable>
                   ))}
+                  {pickError ? <Text style={s.empty}>{pickError}</Text> : null}
                 </>
               ) : null}
-              {searching ? <ActivityIndicator color={colors.gold} style={{ marginTop: 14 }} /> : null}
-              {searchFailed === term && term.length >= 2 ? <Text style={s.empty}>Food search isn’t available right now. Use a preset or the Custom meal tab.</Text> : null}
-              {presets.length === 0 && !results.length && !searching && !picked && searchFailed !== term ? <Text style={s.empty}>No matches — try the Custom meal tab.</Text> : null}
+              {results.length || picked ? <Credit /> : null}
+              {search.searching ? <ActivityIndicator color={colors.gold} style={{ marginTop: 14 }} /> : null}
+              {search.failed ? <Text style={s.empty}>Food search isn’t available right now. Use a preset or the Custom meal tab.</Text> : null}
+              {presets.length === 0 && !results.length && !search.searching && !picked && !search.failed ? <Text style={s.empty}>No matches — try the Custom meal tab.</Text> : null}
             </>
           ) : (
             <>
+              <Text style={s.resultsLabel}>My recipes</Text>
+              {recipes.length ? (
+                recipes.map((r, i) => (
+                  <View key={r.id} style={[s.preset, i > 0 && s.divided]}>
+                    <Pressable style={{ flex: 1 }} onPress={() => navigation.navigate('RecipeBuilder', { recipeId: r.id })} accessibilityRole="button" accessibilityHint="Edit recipe">
+                      <Text style={s.presetName}>
+                        {r.name} <Text style={s.serving}>· 1 serving</Text>
+                      </Text>
+                      <Text style={s.presetMacros}>
+                        {r.perServing ? `${r.perServing.kcal} kcal · ${macroLine(r.perServing)}` : 'Nutrition can’t be loaded right now'}
+                      </Text>
+                      <Text style={s.contents}>
+                        {r.ingredients.length} ingredient{r.ingredients.length === 1 ? '' : 's'} · makes {r.servings} · tap to edit
+                      </Text>
+                    </Pressable>
+                    <Pressable style={[s.addBtn, !r.perServing && { opacity: 0.35 }]} onPress={() => addRecipe(r)} disabled={!r.perServing}>
+                      <PlusGoldXs width={14} height={14} />
+                      <Text style={s.addText}>Add</Text>
+                    </Pressable>
+                  </View>
+                ))
+              ) : (
+                <Text style={s.empty}>Build a meal from its ingredients and weights once, then log it in one tap.</Text>
+              )}
+              <View style={{ paddingTop: 12 }}>
+                <OutlineButton label="Create a recipe" icon={PlusGold} iconSize={16} height={48} tone="gold" onPress={() => navigation.navigate('RecipeBuilder')} />
+              </View>
+
+              <Text style={[s.resultsLabel, { paddingTop: 22 }]}>Or enter the numbers</Text>
               <InputField
                 label="Meal name"
                 icon={Pencil}
@@ -241,6 +268,15 @@ export default function AddFoodSheet({ navigation }: Props) {
   );
 }
 
+/** Spoonacular's terms ask apps to show where the data comes from. */
+function Credit() {
+  return (
+    <Pressable onPress={() => Linking.openURL('https://spoonacular.com/food-api')} hitSlop={6} style={{ paddingTop: 10 }} accessibilityRole="link">
+      <Text style={s.credit}>Food data powered by Spoonacular</Text>
+    </Pressable>
+  );
+}
+
 const s = StyleSheet.create({
   root: { flex: 1, justifyContent: 'flex-end' },
   backdrop: { position: 'absolute', inset: 0, backgroundColor: 'rgba(0,0,0,0.62)' },
@@ -276,7 +312,12 @@ const s = StyleSheet.create({
     paddingHorizontal: 16,
   },
   searchInput: { flex: 1, height: '100%', fontFamily: fonts.regular, fontSize: 16, color: colors.text, padding: 0 },
-  preset: { height: 62, flexDirection: 'row', alignItems: 'center', gap: 12 },
+  preset: { minHeight: 62, paddingVertical: 10, flexDirection: 'row', alignItems: 'center', gap: 12 },
+  contents: { fontFamily: fonts.regular, fontSize: 12, color: colors.textFaint, paddingTop: 2 },
+  portions: { flexDirection: 'row', flexWrap: 'wrap', gap: 6 },
+  portionChip: { paddingHorizontal: 10, height: 28, borderRadius: 14, justifyContent: 'center', backgroundColor: colors.chip, borderWidth: 1, borderColor: 'transparent' },
+  portionOn: { borderColor: colors.gold },
+  portionText: { fontFamily: fonts.medium, fontSize: 12, color: colors.textMuted },
   divided: { borderTopWidth: 1, borderTopColor: colors.divider },
   presetName: { fontFamily: fonts.bold, fontSize: 15, color: colors.text },
   serving: { fontFamily: fonts.medium, color: colors.textMuted },
@@ -287,6 +328,7 @@ const s = StyleSheet.create({
   gramsRow: { flexDirection: 'row', alignItems: 'center', gap: 10 },
   resultsLabel: { fontFamily: fonts.extrabold, fontSize: 11, letterSpacing: 1.6, textTransform: 'uppercase', color: colors.textCaption, paddingTop: 16 },
   cancelLink: { fontFamily: fonts.bold, fontSize: 13, color: colors.gold },
+  credit: { fontFamily: fonts.regular, fontSize: 11, color: colors.textFaint, textDecorationLine: 'underline' },
   empty: { fontFamily: fonts.regular, fontSize: 13, color: colors.textCaption, paddingTop: 14 },
   macros: { flexDirection: 'row', gap: 8, paddingTop: 10 },
   macroInput: {
