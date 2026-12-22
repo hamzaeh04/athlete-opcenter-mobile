@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, Pressable, ScrollView, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { LinearGradient } from 'expo-linear-gradient';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
@@ -7,7 +7,7 @@ import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import type { RootStackParamList } from '../../navigation/types';
 import type { ArmCareItem } from '../../api/workoutTypes';
 import { api } from '../../api/endpoints';
-import { colors, fonts, goldDiagonal } from '../../theme';
+import { fonts, goldDiagonal, makeStyles, useTheme } from '../../theme';
 import { FormError, PrimaryButton } from '../../components/ui';
 import { Card, Footer, HeaderBar } from '../../components/app';
 import { errorMessage, useSession } from '../../state/session';
@@ -25,6 +25,8 @@ const TABS: Record<Tab, { title: string; label: string; when: string }> = {
 
 /** The supplied Arm Care Protocol (baseball and softball), by phase. */
 export default function ArmCareScreen({ navigation }: Props) {
+  const { colors } = useTheme();
+  const s = useStyles();
   const profile = useSession().me?.profile;
   const sport = profile?.activeSport ?? profile?.primarySport ?? 'baseball';
   const [tab, setTab] = useState<Tab>('pre');
@@ -96,7 +98,7 @@ export default function ArmCareScreen({ navigation }: Props) {
                   <View key={item.id} style={[s.row, i > 0 && s.divided]}>
                     <Pressable onPress={() => setDone((d) => ({ ...d, [item.id]: !checked }))} hitSlop={8} accessibilityRole="checkbox" accessibilityState={{ checked }}>
                       {checked ? (
-                        <LinearGradient {...goldDiagonal} style={[s.check, { borderColor: colors.gold }]}>
+                        <LinearGradient {...goldDiagonal} style={[s.check, { borderColor: colors.goldFill }]}>
                           <CheckSm width={14} height={14} />
                         </LinearGradient>
                       ) : (
@@ -125,7 +127,7 @@ export default function ArmCareScreen({ navigation }: Props) {
   );
 }
 
-const s = StyleSheet.create({
+const useStyles = makeStyles((colors) => ({
   screen: { flex: 1, backgroundColor: colors.bg },
   tabs: { flexDirection: 'row' },
   tab: { flex: 1, alignItems: 'center', paddingTop: 14, paddingBottom: 12, borderBottomWidth: 1, borderBottomColor: colors.divider },
@@ -147,11 +149,11 @@ const s = StyleSheet.create({
   title: { fontFamily: fonts.extrabold, fontSize: 17, color: colors.text },
   count: { fontFamily: fonts.regular, fontSize: 13, color: colors.textMuted },
   track: { height: 6, borderRadius: 3, backgroundColor: colors.divider, overflow: 'hidden', marginBottom: 6 },
-  fill: { height: 6, borderRadius: 3, backgroundColor: colors.gold },
+  fill: { height: 6, borderRadius: 3, backgroundColor: colors.goldFill },
   row: { minHeight: 64, paddingVertical: 10, flexDirection: 'row', alignItems: 'center', gap: 14 },
   divided: { borderTopWidth: 1, borderTopColor: colors.divider },
   check: { width: 24, height: 24, borderRadius: 7, borderWidth: 2, borderColor: colors.borderStrong, alignItems: 'center', justifyContent: 'center' },
   name: { fontFamily: fonts.bold, fontSize: 16, color: colors.text },
   struck: { color: colors.textCaption, textDecorationLine: 'line-through' },
   dose: { fontFamily: fonts.regular, fontSize: 13, color: colors.textCaption, paddingTop: 2 },
-});
+}));

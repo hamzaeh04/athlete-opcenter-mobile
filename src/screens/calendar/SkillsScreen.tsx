@@ -1,9 +1,9 @@
-import { ActivityIndicator, Pressable, RefreshControl, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, Pressable, RefreshControl, ScrollView, Text, View } from 'react-native';
 import { useState } from 'react';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 
 import type { RootStackParamList } from '../../navigation/types';
-import { colors, fonts } from '../../theme';
+import { fonts, makeStyles, useTheme } from '../../theme';
 import { AppScreen, Card, GlowCard, LinkText } from '../../components/app';
 import { IconTile } from '../../components/onboarding';
 import { FormError } from '../../components/ui';
@@ -22,6 +22,8 @@ const clock = (time: string) => {
 };
 
 export default function SkillsScreen({ navigation }: Props) {
+  const { colors } = useTheme();
+  const s = useStyles();
   const { overview, plans, loading, error, refresh } = useSkills();
   const [refreshing, setRefreshing] = useState(false);
   const sport = overview?.sport as SportId | null | undefined;
@@ -120,7 +122,7 @@ export default function SkillsScreen({ navigation }: Props) {
   );
 }
 
-const s = StyleSheet.create({
+const useStyles = makeStyles((colors) => ({
   h1: { fontFamily: fonts.extrabold, fontSize: 30, lineHeight: 36, letterSpacing: -0.6, color: colors.text },
   lead: { fontFamily: fonts.regular, fontSize: 14, lineHeight: 22, color: colors.textMuted, paddingTop: 6, paddingBottom: 16 },
   plan: { flexDirection: 'row', alignItems: 'flex-start', gap: 14, padding: 16, marginBottom: 12 },
@@ -145,6 +147,6 @@ const s = StyleSheet.create({
   section: { fontFamily: fonts.semibold, fontSize: 12, letterSpacing: 0.8, textTransform: 'uppercase', color: colors.textMuted, paddingVertical: 8 },
   activeName: { flex: 1, fontFamily: fonts.extrabold, fontSize: 17, color: colors.gold },
   activeMeta: { fontFamily: fonts.regular, fontSize: 13, color: colors.textWarm, paddingTop: 4 },
-  track: { marginTop: 12, height: 6, borderRadius: 3, backgroundColor: 'rgba(255,255,255,0.08)', overflow: 'hidden' },
-  fill: { height: 6, borderRadius: 3, backgroundColor: colors.gold },
-});
+  track: { marginTop: 12, height: 6, borderRadius: 3, backgroundColor: colors.track, overflow: 'hidden' },
+  fill: { height: 6, borderRadius: 3, backgroundColor: colors.goldFill },
+}));

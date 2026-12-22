@@ -32,6 +32,17 @@ export function onSignedOut(listener: SignedOutListener) {
   };
 }
 
+type Listener = () => void;
+const subscriptionListeners = new Set<Listener>();
+
+/** Called when the API says the trial or subscription has ended (403 `subscription_required`). */
+export function onSubscriptionRequired(listener: Listener) {
+  subscriptionListeners.add(listener);
+  return () => {
+    subscriptionListeners.delete(listener);
+  };
+}
+
 interface RequestOptions {
   method?: 'GET' | 'POST' | 'PATCH' | 'PUT' | 'DELETE';
   body?: unknown;
@@ -95,7 +106,11 @@ export async function request<T>(path: string, options: RequestOptions = {}): Pr
     if (!renewed) throw new ApiError(401, 'Your session has ended. Please log in again.', 'signed_out');
     res = await send(path, options, renewed);
   }
-  if (!res.ok) throw await toError(res);
+  if (!res.ok) {
+    const error = await toError(res);
+    if (error.errorCode === 'subscription_required') subscriptionListeners.forEach((listener) => listener());
+    throw error;
+  }
   if (res.status === 202 || res.status === 204) return undefined as T;
   return (await res.json()) as T;
 }

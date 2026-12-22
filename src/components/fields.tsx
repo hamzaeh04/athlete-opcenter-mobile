@@ -1,16 +1,18 @@
 import { ReactNode, useState } from 'react';
-import { Platform, Pressable, StyleProp, StyleSheet, Text, TextInput, TextInputProps, View, ViewStyle } from 'react-native';
+import { Platform, Pressable, StyleProp, Text, TextInput, TextInputProps, View, ViewStyle } from 'react-native';
 import DateTimePicker from '@react-native-community/datetimepicker';
 
-import { colors, fonts, radii } from '../theme';
+import { fonts, radii, makeStyles, useTheme } from '../theme';
 import type { IconComponent } from '../assets/icons';
 import { ChevronDown } from '../assets/icons';
 
 export function FieldLabel({ children }: { children: string }) {
+  const s = useStyles();
   return <Text style={s.label}>{children}</Text>;
 }
 
 function Shell({ icon: Icon, children, trailing, height, grow = false }: { icon: IconComponent; children: ReactNode; trailing?: ReactNode; height: number; grow?: boolean }) {
+  const s = useStyles();
   return (
     // A multi-line field grows with its text (from the usual height), icon at the top.
     <View style={[s.field, grow ? { minHeight: height, alignItems: 'flex-start', paddingVertical: 13 } : { height }]}>
@@ -29,6 +31,8 @@ export function InputField({
   style,
   ...input
 }: TextInputProps & { label: string; icon: IconComponent; height?: number; style?: StyleProp<ViewStyle> }) {
+  const { colors } = useTheme();
+  const s = useStyles();
   return (
     <View style={[{ paddingTop: 12 }, style]}>
       <FieldLabel>{label}</FieldLabel>
@@ -65,6 +69,8 @@ export function PickerField({
   height?: number;
   style?: StyleProp<ViewStyle>;
 }) {
+  const { colors, scheme } = useTheme();
+  const s = useStyles();
   const [open, setOpen] = useState(false);
   return (
     <View style={[{ paddingTop: 12 }, style]}>
@@ -79,7 +85,7 @@ export function PickerField({
           value={value}
           mode={mode}
           display={Platform.OS === 'ios' ? 'spinner' : 'default'}
-          themeVariant="dark"
+          themeVariant={scheme}
           textColor={colors.text}
           onChange={(event, d) => {
             if (Platform.OS !== 'ios') setOpen(false);
@@ -105,6 +111,8 @@ export function SelectField<T extends string>({
   options: readonly T[];
   onChange: (v: T) => void;
 }) {
+  const { colors } = useTheme();
+  const s = useStyles();
   const [open, setOpen] = useState(false);
   return (
     <View style={{ paddingTop: 12 }}>
@@ -134,7 +142,7 @@ export function SelectField<T extends string>({
   );
 }
 
-const s = StyleSheet.create({
+const useStyles = makeStyles((colors) => ({
   label: { fontFamily: fonts.semibold, fontSize: 12, letterSpacing: 0.8, textTransform: 'uppercase', color: colors.textMuted, paddingBottom: 6 },
   field: {
     borderRadius: radii.input,
@@ -153,4 +161,4 @@ const s = StyleSheet.create({
   menu: { marginTop: 6, borderRadius: radii.input, backgroundColor: colors.input, borderWidth: 1, borderColor: colors.border, overflow: 'hidden' },
   option: { paddingHorizontal: 16, paddingVertical: 12 },
   optionText: { fontFamily: fonts.regular, fontSize: 15, color: colors.text },
-});
+}));

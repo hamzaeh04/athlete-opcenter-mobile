@@ -1,10 +1,10 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { ActivityIndicator, Alert, Keyboard, Pressable, StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, Alert, Keyboard, Pressable, Text, View } from 'react-native';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 
 import type { RootStackParamList } from '../../navigation/types';
 import type { PlannedSection, Session, SessionSummary } from '../../api/workoutTypes';
-import { colors, fonts, radii } from '../../theme';
+import { fonts, radii, makeStyles, useTheme } from '../../theme';
 import { FormError, OutlineButton, PrimaryButton } from '../../components/ui';
 import { AppScreen, Card, LinkText } from '../../components/app';
 import { ItemCard } from '../../components/workout/ItemCard';
@@ -24,6 +24,8 @@ const startLabel = (date: string) =>
   new Date(`${date}T12:00:00Z`).toLocaleDateString('en-US', { weekday: 'long', month: 'short', day: 'numeric', timeZone: 'UTC' });
 
 export default function WorkoutScreen({ navigation, route }: Props) {
+  const { colors } = useTheme();
+  const s = useStyles();
   const training = useTraining();
   // Fixed when the screen opens: a workout that runs past midnight stays on the day it began.
   const [date] = useState(() => route.params?.date ?? training.today);
@@ -201,6 +203,7 @@ export default function WorkoutScreen({ navigation, route }: Props) {
       volume: summary?.volume ?? 0,
       prs: (summary?.prs ?? []).map((pr) => ({ lift: pr.name, value: pr.weight, delta: pr.weight - pr.previous })),
       title: session?.bonus ? 'Bonus mobility complete' : undefined,
+      counted: summary?.counted ?? true,
       planTitle: plan.title,
       redo: (summary?.tests ?? []).filter((t) => t.status === 'failed').map((t) => ({ lift: t.name, value: t.weight, best: t.best })),
     });
@@ -470,6 +473,7 @@ function RestDay({
   onBack: () => void;
   onBonus: () => void;
 }) {
+  const s = useStyles();
   return (
     <AppScreen title="Rest Day" onBack={onBack} bodyStyle={{ gap: 12 }} footer={bonusAvailable ? <PrimaryButton label="Start bonus mobility (30 min)" onPress={onBonus} /> : undefined}>
       <Card style={{ padding: 18, gap: 8 }}>
@@ -485,6 +489,7 @@ function RestDay({
 
 /** Time trained so far; the break before continuing a finished workout isn't counted. */
 function ElapsedTimer({ startedAt, breakMs = 0 }: { startedAt: string; breakMs?: number }) {
+  const s = useStyles();
   const [now, setNow] = useState(() => Date.now());
   useEffect(() => {
     const t = setInterval(() => setNow(Date.now()), 1000);
@@ -500,7 +505,7 @@ function ElapsedTimer({ startedAt, breakMs = 0 }: { startedAt: string; breakMs?:
   );
 }
 
-const s = StyleSheet.create({
+const useStyles = makeStyles((colors) => ({
   notice: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -540,4 +545,4 @@ const s = StyleSheet.create({
   lockedText: { fontFamily: fonts.regular, fontSize: 13, color: colors.textMuted, paddingTop: 12 },
   restTitle: { fontFamily: fonts.extrabold, fontSize: 18, color: colors.text },
   restBody: { fontFamily: fonts.regular, fontSize: 14, lineHeight: 20, color: colors.textMuted },
-});
+}));

@@ -1,12 +1,12 @@
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { Pressable, Text, View } from 'react-native';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import { useStepBack } from './useStepBack';
 
 import type { RootStackParamList } from '../../navigation/types';
-import { colors, fonts, radii } from '../../theme';
+import { fonts, radii, makeStyles, useTheme } from '../../theme';
 import { FormError, PrimaryButton } from '../../components/ui';
 import { PickerField } from '../../components/fields';
-import { Chip, IconTile, Radio, SectionLabel, SelectCard, StepScreen, StepTitle, onboardingStyles } from '../../components/onboarding';
+import { Chip, IconTile, Radio, SectionLabel, SelectCard, StepScreen, StepTitle, useOnboardingStyles } from '../../components/onboarding';
 import { ageFromDob, GOAL_LABEL, Season, SEASON_LABEL, SPORTS, useOnboarding, type Weekday } from '../../state/onboarding';
 import { useSession } from '../../state/session';
 import { useSubmit } from '../../state/useSubmit';
@@ -40,6 +40,9 @@ const addDays = (d: Date, days: number) => new Date(d.getFullYear(), d.getMonth(
 const formatDate = (d: Date) => d.toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' });
 
 export default function SeasonScreen({ navigation }: Props) {
+  const { colors } = useTheme();
+  const onboardingStyles = useOnboardingStyles();
+  const s = useStyles();
   const back = useStepBack('Season');
   const { state, update } = useOnboarding();
   const session = useSession();
@@ -173,6 +176,7 @@ export default function SeasonScreen({ navigation }: Props) {
 }
 
 function SummaryRow({ icon: Icon, text }: { icon: IconComponent; text: string }) {
+  const s = useStyles();
   return (
     <View style={s.row}>
       <Icon width={18} height={18} />
@@ -181,7 +185,7 @@ function SummaryRow({ icon: Icon, text }: { icon: IconComponent; text: string })
   );
 }
 
-const s = StyleSheet.create({
+const useStyles = makeStyles((colors) => ({
   option: { flexDirection: 'row', alignItems: 'center', gap: 14, padding: 18, marginBottom: 12 },
   optTitle: { fontFamily: fonts.extrabold, fontSize: 18, color: colors.text },
   optBody: { fontFamily: fonts.regular, fontSize: 13, lineHeight: 18, color: colors.textCaption, paddingTop: 3 },
@@ -201,4 +205,4 @@ const s = StyleSheet.create({
   edit: { fontFamily: fonts.bold, fontSize: 14, color: colors.gold },
   row: { height: 30, flexDirection: 'row', alignItems: 'center', gap: 10 },
   rowText: { fontFamily: fonts.regular, fontSize: 15, color: colors.text },
-});
+}));

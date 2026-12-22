@@ -1,10 +1,10 @@
-import { useEffect } from 'react';
-import { DarkTheme, NavigationContainer, createNavigationContainerRef } from '@react-navigation/native';
+import { useEffect, useMemo, useRef } from 'react';
+import { DarkTheme, DefaultTheme, NavigationContainer, createNavigationContainerRef } from '@react-navigation/native';
 import { createNativeStackNavigator } from '@react-navigation/native-stack';
 import { createBottomTabNavigator } from '@react-navigation/bottom-tabs';
 
 import type { MainTabParamList, RootStackParamList } from './types';
-import { colors } from '../theme';
+import { useTheme } from '../theme';
 import { TabBar } from '../components/app';
 import LoginScreen from '../screens/auth/LoginScreen';
 import SignUpScreen from '../screens/auth/SignUpScreen';
@@ -34,6 +34,8 @@ import CustomMetricSheet from '../screens/progress/CustomMetricSheet';
 import LogMetricSheet from '../screens/progress/LogMetricSheet';
 import NutritionScreen from '../screens/nutrition/NutritionScreen';
 import AddFoodSheet from '../screens/nutrition/AddFoodSheet';
+import RecipeScreen from '../screens/nutrition/RecipeScreen';
+import RecipeBuilderScreen from '../screens/nutrition/RecipeBuilderScreen';
 import SettingsScreen from '../screens/account/SettingsScreen';
 import EditProfileScreen from '../screens/account/EditProfileScreen';
 import ChangeSportScreen from '../screens/account/ChangeSportScreen';
@@ -43,19 +45,29 @@ import PaywallScreen from '../screens/account/PaywallScreen';
 import DeleteAccountScreen from '../screens/account/DeleteAccountScreen';
 import DeletionScheduledScreen from '../screens/account/DeletionScheduledScreen';
 import ComingSoonScreen from '../screens/ComingSoonScreen';
+import InboxPeekSheet from '../screens/inbox/InboxPeekSheet';
+import InboxScreen from '../screens/inbox/InboxScreen';
 import { useSession } from '../state/session';
 
 const Stack = createNativeStackNavigator<RootStackParamList>();
 const Tabs = createBottomTabNavigator<MainTabParamList>();
 
-const theme = {
-  ...DarkTheme,
-  colors: { ...DarkTheme.colors, background: colors.bg, card: colors.bg, primary: colors.gold, text: colors.text },
-};
-
 export const navigationRef = createNavigationContainerRef<RootStackParamList>();
 
 const AUTH_ROUTES: (keyof RootStackParamList)[] = ['Login', 'SignUp', 'ForgotPassword'];
+
+/** Where an athlete without a subscription can still go once the 7-day trial is over (everything else is the paywall). */
+const OPEN_WITHOUT_SUBSCRIPTION: (keyof RootStackParamList)[] = [
+  ...AUTH_ROUTES,
+  'VerifyEmail',
+  'ProgramBuild',
+  'Paywall',
+  'Subscription',
+  'Settings',
+  'Notifications',
+  'DeleteAccount',
+  'DeletionScheduled',
+];
 
 const overlay = { presentation: 'transparentModal', animation: 'fade', contentStyle: { backgroundColor: 'transparent' } } as const;
 
@@ -82,7 +94,15 @@ function MainTabs() {
 }
 
 export default function RootNavigator({ initialRouteName }: { initialRouteName: keyof RootStackParamList }) {
-  const { status } = useSession();
+  const { colors, scheme } = useTheme();
+  const theme = useMemo(() => {
+    const base = scheme === 'dark' ? DarkTheme : DefaultTheme;
+    return { ...base, colors: { ...base.colors, background: colors.bg, card: colors.bg, primary: colors.gold, text: colors.text } };
+  }, [colors, scheme]);
+  const { status, me } = useSession();
+  // Subscription required and none active (the trial never started, or it ended): the paywall, until they subscribe.
+  const locked =
+    status === 'signedIn' && !!me?.profile && !me.profile.deletion && me.profile.onboarding.nextStep === null && me.billing.premiumRequired && !me.billing.premium;
 
   // The session ended without the user asking (refresh token expired or revoked elsewhere).
   useEffect(() => {
@@ -91,8 +111,37 @@ export default function RootNavigator({ initialRouteName }: { initialRouteName: 
     if (current && !AUTH_ROUTES.includes(current as keyof RootStackParamList)) navigationRef.reset({ index: 0, routes: [{ name: 'Login' }] });
   }, [status]);
 
+  // Navigation callbacks read this ref: a reset right after the account updates
+  // would otherwise see the previous render's value and bounce back to the paywall.
+  const lockedRef = useRef(locked);
+  const wasLocked = useRef(locked);
+
+  useEffect(() => {
+    lockedRef.current = locked;
+    if (!navigationRef.isReady()) return;
+    const current = navigationRef.getCurrentRoute()?.name;
+    if (locked) {
+      if (current && !OPEN_WITHOUT_SUBSCRIPTION.includes(current as keyof RootStackParamList)) navigationRef.reset({ index: 0, routes: [{ name: 'Paywall' }] });
+    } else if (wasLocked.current && current === 'Paywall') {
+      // Just subscribed (or granted access): the paywall has nothing to go back to, so open the app.
+      navigationRef.reset({ index: 0, routes: [{ name: 'Main' }] });
+    }
+    wasLocked.current = locked;
+  }, [locked, me]);
+
   return (
-    <NavigationContainer ref={navigationRef} theme={theme}>
+    <NavigationContainer
+      ref={navigationRef}
+      theme={theme}
+      onReady={() => {
+        if (lockedRef.current) navigationRef.reset({ index: 0, routes: [{ name: 'Paywall' }] });
+      }}
+      onStateChange={() => {
+        const current = navigationRef.getCurrentRoute()?.name;
+        if (lockedRef.current && current && !OPEN_WITHOUT_SUBSCRIPTION.includes(current as keyof RootStackParamList))
+          navigationRef.reset({ index: 0, routes: [{ name: 'Paywall' }] });
+      }}
+    >
       <Stack.Navigator initialRouteName={initialRouteName} screenOptions={{ headerShown: false, contentStyle: { backgroundColor: colors.bg } }}>
         <Stack.Screen name="Login" component={LoginScreen} />
         <Stack.Screen name="SignUp" component={SignUpScreen} />
@@ -119,12 +168,16 @@ export default function RootNavigator({ initialRouteName }: { initialRouteName: 
         <Stack.Screen name="PracticePlan" component={PracticePlanScreen} />
         <Stack.Screen name="ArmCare" component={ArmCareScreen} />
         <Stack.Screen name="AddFood" component={AddFoodSheet} options={overlay} />
+        <Stack.Screen name="Recipe" component={RecipeScreen} />
+        <Stack.Screen name="RecipeBuilder" component={RecipeBuilderScreen} />
         <Stack.Screen name="LogMetric" component={LogMetricSheet} options={overlay} />
         <Stack.Screen name="CustomMetric" component={CustomMetricSheet} options={overlay} />
         <Stack.Screen name="Settings" component={SettingsScreen} />
         <Stack.Screen name="EditProfile" component={EditProfileScreen} />
         <Stack.Screen name="ChangeSport" component={ChangeSportScreen} />
         <Stack.Screen name="Notifications" component={NotificationsScreen} />
+        <Stack.Screen name="InboxPeek" component={InboxPeekSheet} options={overlay} />
+        <Stack.Screen name="Inbox" component={InboxScreen} />
         <Stack.Screen name="Subscription" component={SubscriptionScreen} />
         <Stack.Screen name="Paywall" component={PaywallScreen} options={{ presentation: 'fullScreenModal' }} />
         <Stack.Screen name="DeleteAccount" component={DeleteAccountScreen} />

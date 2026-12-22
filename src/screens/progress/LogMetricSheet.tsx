@@ -1,10 +1,10 @@
 import { useState } from 'react';
-import { Alert, KeyboardAvoidingView, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import { Alert, KeyboardAvoidingView, Pressable, ScrollView, Text, TextInput, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 
 import type { RootStackParamList } from '../../navigation/types';
-import { colors, fonts, radii } from '../../theme';
+import { fonts, radii, makeStyles, useTheme } from '../../theme';
 import { SlideUp } from '../../components/SlideUp';
 import { FormError, OutlineButton, PrimaryButton } from '../../components/ui';
 import { IconSquare } from '../../components/app';
@@ -18,6 +18,8 @@ import { Calendar, CloseSm, Gauge, InfoMd } from '../../assets/icons';
 type Props = NativeStackScreenProps<RootStackParamList, 'LogMetric'>;
 
 export default function LogMetricSheet({ navigation, route }: Props) {
+  const { colors } = useTheme();
+  const s = useStyles();
   const insets = useSafeAreaInsets();
   const { log, entries, removeEntry, defs: METRICS, removeMetric } = useProgress();
   const [metric, setMetric] = useState<MetricId>(() => {
@@ -172,7 +174,7 @@ export default function LogMetricSheet({ navigation, route }: Props) {
   );
 }
 
-const s = StyleSheet.create({
+const useStyles = makeStyles((colors) => ({
   root: { flex: 1, justifyContent: 'flex-end' },
   backdrop: { position: 'absolute', inset: 0, backgroundColor: 'rgba(0,0,0,0.62)' },
   sheet: {
@@ -210,4 +212,4 @@ const s = StyleSheet.create({
   entryText: { flex: 1, fontFamily: fonts.semibold, fontSize: 14, color: colors.text },
   entryMethod: { fontFamily: fonts.regular, color: colors.textCaption },
   entryDelete: { fontFamily: fonts.bold, fontSize: 14, color: colors.dangerText },
-});
+}));

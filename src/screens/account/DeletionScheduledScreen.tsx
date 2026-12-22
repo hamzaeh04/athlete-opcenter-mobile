@@ -1,19 +1,37 @@
-import { StyleSheet, Text, View } from 'react-native';
+import { useState } from 'react';
+import { Alert, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 
 import type { RootStackParamList } from '../../navigation/types';
-import { colors, fonts } from '../../theme';
+import { fonts, makeStyles, useTheme } from '../../theme';
 import { OutlineButton } from '../../components/ui';
 import { Footer, GlowCard, GoldButton } from '../../components/app';
 import { longDate, useAccount } from '../../state/account';
+import { errorMessage, useSession } from '../../state/session';
 import { ClockRedLg, RefreshGold } from '../../assets/icons';
 
 type Props = NativeStackScreenProps<RootStackParamList, 'DeletionScheduled'>;
 
 export default function DeletionScheduledScreen({ navigation }: Props) {
+  const { colors } = useTheme();
+  const s = useStyles();
   const { state, restore } = useAccount();
+  const { signOut } = useSession();
+  const [busy, setBusy] = useState(false);
   const when = state.deletionOn ? longDate(state.deletionOn) : '';
+
+  const restoreNow = async () => {
+    setBusy(true);
+    try {
+      await restore();
+      navigation.reset({ index: 0, routes: [{ name: 'Main' }] });
+    } catch (error) {
+      Alert.alert('Couldn’t restore', errorMessage(error));
+    } finally {
+      setBusy(false);
+    }
+  };
 
   return (
     <SafeAreaView style={s.screen} edges={['top', 'left', 'right']}>
@@ -32,25 +50,24 @@ export default function DeletionScheduledScreen({ navigation }: Props) {
             <RefreshGold width={18} height={18} />
             <Text style={s.restoreTitle}>Restore your account?</Text>
           </View>
-          <Text style={s.restoreBody}>Your account is scheduled for deletion on {when}.</Text>
-          <GoldButton
-            label="Restore"
-            style={{ marginTop: 12 }}
-            onPress={() => {
-              restore();
-              navigation.reset({ index: 0, routes: [{ name: 'Main' }] });
-            }}
-          />
+          <Text style={s.restoreBody}>Restoring keeps everything: your program, workout history, calendar and nutrition logs.</Text>
+          <GoldButton label={busy ? 'Restoring…' : 'Restore'} style={{ marginTop: 12 }} onPress={busy ? undefined : restoreNow} />
         </GlowCard>
       </View>
       <Footer>
-        <OutlineButton label="OK" onPress={() => navigation.reset({ index: 0, routes: [{ name: 'Login' }] })} />
+        <OutlineButton
+          label="Log out"
+          onPress={async () => {
+            await signOut();
+            navigation.reset({ index: 0, routes: [{ name: 'Login' }] });
+          }}
+        />
       </Footer>
     </SafeAreaView>
   );
 }
 
-const s = StyleSheet.create({
+const useStyles = makeStyles((colors) => ({
   screen: { flex: 1, backgroundColor: colors.bg },
   body: { flex: 1, alignItems: 'center', paddingTop: 96, paddingHorizontal: 24 },
   icon: {
@@ -69,4 +86,4 @@ const s = StyleSheet.create({
   restoreHead: { flexDirection: 'row', alignItems: 'center', gap: 10 },
   restoreTitle: { fontFamily: fonts.extrabold, fontSize: 17, color: colors.gold },
   restoreBody: { fontFamily: fonts.regular, fontSize: 13, color: colors.textWarm, paddingLeft: 28, paddingTop: 6 },
-});
+}));

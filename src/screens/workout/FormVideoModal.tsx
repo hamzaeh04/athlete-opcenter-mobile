@@ -7,7 +7,8 @@ import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import type { RootStackParamList } from '../../navigation/types';
 import type { FormVideo } from '../../api/workoutTypes';
 import { api } from '../../api/endpoints';
-import { colors, fonts, radii } from '../../theme';
+import { fonts, radii, makeStyles } from '../../theme';
+import { dark } from '../../theme/palettes';
 import { SlideUp } from '../../components/SlideUp';
 import { OutlineButton } from '../../components/ui';
 import { IconSquare } from '../../components/app';
@@ -20,6 +21,7 @@ const DEFAULT_CUES = ['Move with control through the full range.', 'Brace your c
 
 /** The exercise's looping MuscleWiki clip and 2–3 form cues; cues only when there's no video or no connection. */
 export default function FormVideoModal({ navigation, route }: Props) {
+  const s = useStyles();
   const { exerciseId, name } = route.params;
   const gender = useSession().me?.profile?.gender ?? 'male';
   const [video, setVideo] = useState<FormVideo | null>(null);
@@ -55,7 +57,7 @@ export default function FormVideoModal({ navigation, route }: Props) {
 
         {loading ? (
           <View style={[s.player, { alignItems: 'center', justifyContent: 'center' }]}>
-            <ActivityIndicator color={colors.gold} />
+            <ActivityIndicator color={dark.gold} />
           </View>
         ) : video?.available && video.url ? (
           <Clip url={video.url} />
@@ -95,6 +97,7 @@ function setLoop(player: VideoPlayer, value: boolean) {
  * pauses and resumes it. Streamed only: MuscleWiki doesn't allow storing them.
  */
 function Clip({ url }: { url: string }) {
+  const s = useStyles();
   const [loop, setLoopOn] = useState(true);
   const player = useVideoPlayer(url, (p) => {
     p.loop = true;
@@ -154,7 +157,7 @@ function Clip({ url }: { url: string }) {
           accessibilityState={{ checked: loop }}
           accessibilityLabel="Loop"
         >
-          <Loop width={12} height={12} />
+          <Loop width={12} height={12} tintColor={dark.textSoft} />
           <Text style={[s.pillText, loop && s.pillTextOn]}>{loop ? 'Loop on' : 'Loop off'}</Text>
         </Pressable>
       </View>
@@ -165,7 +168,7 @@ function Clip({ url }: { url: string }) {
   );
 }
 
-const s = StyleSheet.create({
+const useStyles = makeStyles((colors) => ({
   root: { flex: 1, justifyContent: 'center', paddingHorizontal: 16 },
   backdrop: {
     position: 'absolute',
@@ -205,7 +208,7 @@ const s = StyleSheet.create({
     borderWidth: 1,
     borderColor: colors.border,
     overflow: 'hidden',
-    backgroundColor: '#121217',
+    backgroundColor: dark.sheet,
   },
   pills: {
     position: 'absolute',
@@ -214,6 +217,7 @@ const s = StyleSheet.create({
     flexDirection: 'row',
     gap: 6,
   },
+  // On the video, so the same in both themes.
   pill: {
     height: 24,
     flexDirection: 'row',
@@ -227,14 +231,14 @@ const s = StyleSheet.create({
     fontFamily: fonts.bold,
     fontSize: 11,
     letterSpacing: 0.3,
-    color: colors.textMuted,
+    color: dark.textMuted,
   },
   pillOn: {
     backgroundColor: 'rgba(0,0,0,0.75)',
     borderWidth: 1,
-    borderColor: colors.goldBorder,
+    borderColor: dark.goldBorder,
   },
-  pillTextOn: { color: colors.gold },
+  pillTextOn: { color: dark.gold },
   paused: {
     position: 'absolute',
     alignSelf: 'center',
@@ -247,7 +251,7 @@ const s = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
-  pausedText: { fontSize: 22, color: colors.text, marginLeft: 3 },
+  pausedText: { fontSize: 22, color: dark.text, marginLeft: 3 },
   source: { position: 'absolute', right: 12, bottom: 12 },
 
   unavailable: {
@@ -293,4 +297,4 @@ const s = StyleSheet.create({
     lineHeight: 20,
     color: colors.textCue,
   },
-});
+}));

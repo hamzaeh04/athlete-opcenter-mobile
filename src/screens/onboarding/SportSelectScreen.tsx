@@ -1,9 +1,9 @@
-import { StyleSheet, Text, View } from 'react-native';
+import { Text, View } from 'react-native';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import { useStepBack } from './useStepBack';
 
 import type { RootStackParamList } from '../../navigation/types';
-import { colors, fonts } from '../../theme';
+import { fonts, makeStyles, useTheme } from '../../theme';
 import { FormError, PrimaryButton } from '../../components/ui';
 import { Badge, Chip, IconTile, Radio, SectionLabel, SelectCard, StepScreen, StepTitle } from '../../components/onboarding';
 import { COMING_SOON, SPORTS, SPORT_ORDER, SportId, useOnboarding } from '../../state/onboarding';
@@ -13,6 +13,8 @@ import { useSubmit } from '../../state/useSubmit';
 type Props = NativeStackScreenProps<RootStackParamList, 'SportSelect'>;
 
 export default function SportSelectScreen({ navigation }: Props) {
+  const { colors } = useTheme();
+  const s = useStyles();
   const back = useStepBack('SportSelect');
   const { state, update } = useOnboarding();
 
@@ -43,7 +45,7 @@ export default function SportSelectScreen({ navigation }: Props) {
         </>
       }
     >
-      <StepTitle title="What sport do you play?" subtitle="Pick one. You can change it later in Edit Profile." />
+      <StepTitle title="What sport do you play?" subtitle="Pick one. You can change it later in Settings." />
 
       {SPORT_ORDER.map((id) => {
         const sport = SPORTS[id];
@@ -76,10 +78,10 @@ export default function SportSelectScreen({ navigation }: Props) {
   );
 }
 
-const s = StyleSheet.create({
+const useStyles = makeStyles((colors) => ({
   card: { minHeight: 84, flexDirection: 'row', alignItems: 'center', gap: 16, paddingHorizontal: 18, paddingVertical: 14, marginBottom: 12 },
   name: { fontFamily: fonts.extrabold, fontSize: 18, color: colors.text },
   positions: { fontFamily: fonts.regular, fontSize: 12, color: colors.textHint, paddingTop: 3 },
   soonHead: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingTop: 14, paddingBottom: 12 },
   soonWrap: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
-});
+}));

@@ -1,10 +1,10 @@
 import { ReactElement, ReactNode } from 'react';
-import { KeyboardAvoidingView, Platform, Pressable, RefreshControlProps, ScrollView, StyleProp, StyleSheet, Text, View, ViewStyle } from 'react-native';
+import { KeyboardAvoidingView, Platform, Pressable, RefreshControlProps, ScrollView, StyleProp, Text, View, ViewStyle } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 import type { BottomTabBarProps } from '@react-navigation/bottom-tabs';
 
-import { colors, fonts, goldGlow, goldGradient, radii } from '../theme';
+import { fonts, goldGradient, radii, makeStyles, useTheme } from '../theme';
 import type { IconComponent } from '../assets/icons';
 import {
   ChevronLeft,
@@ -42,6 +42,7 @@ export function AppScreen({
   /** The sticky footer steps aside while the keyboard is up, so the field being typed in stays visible. */
   hideFooterWhileTyping?: boolean;
 }) {
+  const s = useStyles();
   const typing = useKeyboardVisible();
   return (
     <SafeAreaView style={s.screen} edges={['top', 'left', 'right']}>
@@ -77,6 +78,7 @@ export function HeaderBar({
   backIcon?: 'back' | 'close';
   right?: ReactNode;
 }) {
+  const s = useStyles();
   const Glyph = backIcon === 'close' ? Close : ChevronLeft;
   return (
     <View style={s.header}>
@@ -92,16 +94,20 @@ export function HeaderBar({
 }
 
 export function Footer({ children, style }: { children: ReactNode; style?: StyleProp<ViewStyle> }) {
+  const s = useStyles();
   const insets = useSafeAreaInsets();
   return <View style={[s.footer, { paddingBottom: Math.max(insets.bottom, 20) }, style]}>{children}</View>;
 }
 
 export function Card({ children, style }: { children: ReactNode; style?: StyleProp<ViewStyle> }) {
+  const s = useStyles();
   return <View style={[s.card, style]}>{children}</View>;
 }
 
 /** Gold-tinted gradient card used for highlighted content. */
 export function GlowCard({ children, style }: { children: ReactNode; style?: StyleProp<ViewStyle> }) {
+  const { goldGlow } = useTheme();
+  const s = useStyles();
   return (
     <LinearGradient {...goldGlow} style={[s.glow, style]}>
       {children}
@@ -131,6 +137,7 @@ export function GoldButton({
   style?: StyleProp<ViewStyle>;
   testID?: string;
 }) {
+  const s = useStyles();
   return (
     <Pressable
       testID={testID}
@@ -169,6 +176,8 @@ export function IconSquare({
   iconSize?: number;
   label?: string;
 }) {
+  const { colors } = useTheme();
+  const s = useStyles();
   return (
     <Pressable
       onPress={onPress}
@@ -189,6 +198,7 @@ export function IconSquare({
 }
 
 export function LinkText({ children, onPress, size = 14 }: { children: string; onPress?: () => void; size?: number }) {
+  const { colors } = useTheme();
   return (
     <Pressable onPress={onPress} hitSlop={10} accessibilityRole="link" style={({ pressed }) => pressed && { opacity: 0.6 }}>
       <Text style={{ fontFamily: fonts.bold, fontSize: size, color: colors.gold }}>{children}</Text>
@@ -206,6 +216,8 @@ const TABS: Record<string, { label: string; icon: IconComponent }> = {
 
 /** Bottom tab bar matching the Figma: gold label + dot on the active tab. */
 export function TabBar({ state, navigation }: BottomTabBarProps) {
+  const { colors } = useTheme();
+  const s = useStyles();
   const insets = useSafeAreaInsets();
   return (
     <View style={[s.tabBar, { paddingBottom: Math.max(insets.bottom, 10) }]}>
@@ -235,7 +247,7 @@ export function TabBar({ state, navigation }: BottomTabBarProps) {
   );
 }
 
-const s = StyleSheet.create({
+const useStyles = makeStyles((colors) => ({
   screen: { flex: 1, backgroundColor: colors.bg },
   body: { paddingHorizontal: 20, paddingTop: 12, paddingBottom: 24 },
 
@@ -273,14 +285,14 @@ const s = StyleSheet.create({
   glow: { borderWidth: 1, borderColor: colors.goldBorder, borderRadius: radii.card },
 
   goldShadow: {
-    shadowColor: colors.gold,
+    shadowColor: colors.goldFill,
     shadowOffset: { width: 0, height: 8 },
     shadowOpacity: 0.22,
     shadowRadius: 12,
     elevation: 8,
   },
   goldBtn: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 10 },
-  goldLabel: { fontFamily: fonts.extrabold, letterSpacing: 0.2, color: colors.bg },
+  goldLabel: { fontFamily: fonts.extrabold, letterSpacing: 0.2, color: colors.onGold },
 
   square: {
     borderRadius: radii.md,
@@ -302,5 +314,5 @@ const s = StyleSheet.create({
   tab: { flex: 1, alignItems: 'center', gap: 5 },
   tabLabel: { fontFamily: fonts.semibold, fontSize: 10.5, color: colors.textFaint },
   tabLabelOn: { fontFamily: fonts.extrabold, color: colors.gold },
-  tabDot: { width: 4, height: 4, borderRadius: 2, backgroundColor: colors.gold },
-});
+  tabDot: { width: 4, height: 4, borderRadius: 2, backgroundColor: colors.goldFill },
+}));

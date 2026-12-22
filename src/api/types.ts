@@ -33,6 +33,9 @@ export interface ApiProfile {
   gameDays: Weekday[];
   timezone: string;
   onboarding: { nextStep: OnboardingStep | null; completedAt: string | null };
+  notifications: ApiNotificationPrefs;
+  /** Set while the account is scheduled for deletion. */
+  deletion: { requestedAt: string; purgeAt: string } | null;
   program: {
     builtAt: string | null;
     rebuildRequested: boolean;
@@ -46,9 +49,51 @@ export interface ApiProfile {
   };
 }
 
+export interface ApiNotificationPrefs {
+  workout: boolean;
+  /** "HH:mm" local time. */
+  reminderTime: string;
+  gameDay: boolean;
+  calendar: boolean;
+  threeRM: boolean;
+}
+
+export type EntitlementStatus = 'active' | 'grace' | 'cancelled' | 'none';
+export type ApiPlan = 'monthly' | 'yearly';
+
+/** Subscription state as the API knows it (RevenueCat webhook/sync, or an admin grant). */
+export interface ApiEntitlement {
+  status: EntitlementStatus;
+  plan: ApiPlan | null;
+  productId: string | null;
+  store: string | null;
+  periodType: string | null;
+  expiresAt: string | null;
+  willRenew: boolean;
+  source: 'webhook' | 'sync' | 'admin';
+}
+
+export interface ApiBilling {
+  entitlement: ApiEntitlement;
+  premium: boolean;
+  /** Whether the API refuses premium routes without a subscription. */
+  premiumRequired: boolean;
+}
+
+export interface ApiInboxItem {
+  id: string;
+  kind: 'workout' | 'game_day' | 'calendar' | 'three_rm' | 'season' | 'account';
+  title: string;
+  body: string;
+  data: Record<string, string>;
+  at: string;
+  read: boolean;
+}
+
 export interface Me {
   user: ApiUser;
   profile: ApiProfile | null;
+  billing: ApiBilling;
 }
 
 export type ProfilePatch = Partial<{

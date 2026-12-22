@@ -2,10 +2,11 @@ import { View } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 import Svg, { Circle, Line, Polyline } from 'react-native-svg';
 
-import { colors } from '../theme';
+import { useTheme } from '../theme';
 
 /** Small trend line with an end dot (Sport Metrics rows). */
 export function Sparkline({ values, width = 96, height = 34 }: { values: number[]; width?: number; height?: number }) {
+  const { colors } = useTheme();
   if (values.length < 2) return <View style={{ width, height }} />;
   const pad = 4;
   const min = Math.min(...values);
@@ -23,6 +24,7 @@ export function Sparkline({ values, width = 96, height = 34 }: { values: number[
 
 /** Consistency ring (Stats). */
 export function Ring({ size = 190, stroke = 16, progress }: { size?: number; stroke?: number; progress: number }) {
+  const { colors } = useTheme();
   const r = (size - stroke) / 2;
   const c = 2 * Math.PI * r;
   return (
@@ -44,6 +46,7 @@ export function Ring({ size = 190, stroke = 16, progress }: { size?: number; str
 
 /** Weekly bar chart; the last bar is highlighted gold. */
 export function Bars({ values, height = 150 }: { values: number[]; height?: number }) {
+  const { colors } = useTheme();
   const max = Math.max(...values, 1);
   return (
     <View style={{ height, flexDirection: 'row', alignItems: 'flex-end', gap: 8, borderBottomWidth: 1, borderBottomColor: colors.border }}>
@@ -62,6 +65,7 @@ export function Bars({ values, height = 150 }: { values: number[]; height?: numb
 
 /** Line chart with grid lines and hollow points; last point filled. */
 export function TrendLine({ values, width, height = 120 }: { values: number[]; width: number; height?: number }) {
+  const { colors } = useTheme();
   const padX = 10;
   const padY = 14;
   const min = Math.min(...values);

@@ -6,8 +6,7 @@ import {
   Pressable,
   ScrollView,
   StyleProp,
-  StyleSheet,
-  Text,
+    Text,
   TextInput,
   TextInputProps,
   TextStyle,
@@ -17,13 +16,14 @@ import {
 import { LinearGradient } from 'expo-linear-gradient';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
-import { colors, fonts, goldGradient, radii } from '../theme';
+import { fonts, goldGradient, radii, makeStyles, useTheme } from '../theme';
 import { ChevronLeft, type IconComponent, Close, Eye, CheckSm, AlertTriangle } from '../assets/icons';
 import { haptic } from '../ux/feedback';
 
 type Icon = IconComponent;
 
 export function Screen({ children, scroll = true, header }: { children: ReactNode; scroll?: boolean; header?: ReactNode }) {
+  const styles = useUiStyles();
   return (
     <SafeAreaView style={styles.screen} edges={['top', 'left', 'right']}>
       {header}
@@ -46,6 +46,7 @@ export function Screen({ children, scroll = true, header }: { children: ReactNod
 }
 
 export function NavHeader({ title, onBack, variant = 'back' }: { title: string; onBack: () => void; variant?: 'back' | 'close' }) {
+  const styles = useUiStyles();
   const Glyph = variant === 'close' ? Close : ChevronLeft;
   return (
     <View style={styles.header}>
@@ -80,6 +81,8 @@ export function PrimaryButton({
   /** Busy: keeps the gold look with a spinner, and ignores taps. */
   loading?: boolean;
 }) {
+  const { colors } = useTheme();
+  const styles = useUiStyles();
   if (disabled && !loading) {
     return (
       <View style={[styles.primary, { backgroundColor: colors.chip }, style]} accessibilityRole="button" accessibilityState={{ disabled: true }}>
@@ -102,7 +105,7 @@ export function PrimaryButton({
       style={({ pressed }) => [styles.primaryShadow, pressed && { opacity: 0.85, transform: [{ scale: 0.985 }] }, loading && { opacity: 0.9 }, style]}
     >
       <LinearGradient {...goldGradient} style={[styles.primary, { flexDirection: 'row', gap: 10 }]}>
-        {loading ? <ActivityIndicator size="small" color={colors.bg} /> : null}
+        {loading ? <ActivityIndicator size="small" color={colors.onGold} /> : null}
         {Leading && !loading ? <Leading width={18} height={18} /> : null}
         <Text style={styles.primaryLabel}>{label}</Text>
         {Trailing && !loading ? <Trailing width={18} height={18} /> : null}
@@ -128,6 +131,8 @@ export function OutlineButton({
   tone?: 'default' | 'gold' | 'muted';
   textStyle?: StyleProp<TextStyle>;
 }) {
+  const { colors } = useTheme();
+  const styles = useUiStyles();
   const small = height < 56;
   return (
     <Pressable
@@ -177,6 +182,8 @@ type FieldProps = Omit<TextInputProps, 'style'> & {
 };
 
 export function TextField({ label, icon: IconCmp, error, revealable, revealed, onToggleReveal, secureTextEntry, gap = 18, trailing, ...input }: FieldProps) {
+  const { colors } = useTheme();
+  const styles = useUiStyles();
   const [localReveal, setLocalReveal] = useState(false);
   const isRevealed = revealed ?? localReveal;
   const toggle = onToggleReveal ?? (() => setLocalReveal((v) => !v));
@@ -211,6 +218,7 @@ export function TextField({ label, icon: IconCmp, error, revealable, revealed, o
 
 /** An error from the server or a form check, shown above a screen's main button. */
 export function FormError({ message, style }: { message?: string | null; style?: StyleProp<ViewStyle> }) {
+  const styles = useUiStyles();
   if (!message) return null;
   return (
     <View style={[styles.errorRow, { paddingTop: 0, paddingBottom: 14 }, style]} accessibilityRole="alert">
@@ -221,6 +229,8 @@ export function FormError({ message, style }: { message?: string | null; style?:
 }
 
 export function Checkbox({ checked, onPress, label }: { checked: boolean; onPress: () => void; label: string }) {
+  const { colors } = useTheme();
+  const styles = useUiStyles();
   return (
     <Pressable
       onPress={() => {
@@ -232,7 +242,7 @@ export function Checkbox({ checked, onPress, label }: { checked: boolean; onPres
       accessibilityRole="checkbox"
       accessibilityState={{ checked }}
     >
-      <View style={[styles.checkbox, checked && { backgroundColor: colors.gold, borderColor: colors.gold }]}>
+      <View style={[styles.checkbox, checked && { backgroundColor: colors.goldFill, borderColor: colors.goldFill }]}>
         {checked ? <CheckSm width={14} height={14} /> : null}
       </View>
       <Text style={styles.checkLabel}>{label}</Text>
@@ -241,6 +251,8 @@ export function Checkbox({ checked, onPress, label }: { checked: boolean; onPres
 }
 
 export function RuleRow({ met, label }: { met: boolean; label: string }) {
+  const { colors } = useTheme();
+  const styles = useUiStyles();
   return (
     <View style={styles.rule}>
       <View style={[styles.ruleDot, met && { backgroundColor: colors.success, borderColor: colors.success }]}>
@@ -252,6 +264,7 @@ export function RuleRow({ met, label }: { met: boolean; label: string }) {
 }
 
 export function OrDivider() {
+  const styles = useUiStyles();
   return (
     <View style={styles.orRow}>
       <View style={styles.orLine} />
@@ -262,6 +275,7 @@ export function OrDivider() {
 }
 
 export function StateLabel({ children }: { children: string }) {
+  const styles = useUiStyles();
   return (
     <View style={styles.stateLabel}>
       <View style={styles.stateDot} />
@@ -271,10 +285,11 @@ export function StateLabel({ children }: { children: string }) {
 }
 
 export function Card({ children, style }: { children: ReactNode; style?: StyleProp<ViewStyle> }) {
+  const styles = useUiStyles();
   return <View style={[styles.card, style]}>{children}</View>;
 }
 
-export const styles = StyleSheet.create({
+export const useUiStyles = makeStyles((colors) => ({
   screen: { flex: 1, backgroundColor: colors.bg },
   body: { paddingHorizontal: 24, paddingBottom: 32 },
 
@@ -302,14 +317,14 @@ export const styles = StyleSheet.create({
   // drop-shadow(0 8px 12px rgba(212,160,23,0.22))
   primaryShadow: {
     borderRadius: radii.lg,
-    shadowColor: colors.gold,
+    shadowColor: colors.goldFill,
     shadowOffset: { width: 0, height: 8 },
     shadowOpacity: 0.22,
     shadowRadius: 12,
     elevation: 8,
   },
   primary: { height: 56, borderRadius: radii.lg, alignItems: 'center', justifyContent: 'center' },
-  primaryLabel: { fontFamily: fonts.extrabold, fontSize: 16, letterSpacing: 0.2, color: colors.bg },
+  primaryLabel: { fontFamily: fonts.extrabold, fontSize: 16, letterSpacing: 0.2, color: colors.onGold },
 
   outline: {
     width: '100%',
@@ -387,4 +402,4 @@ export const styles = StyleSheet.create({
   h1: { fontFamily: fonts.extrabold, fontSize: 30, lineHeight: 36, letterSpacing: -0.6, color: colors.text },
   lead: { fontFamily: fonts.regular, fontSize: 15, lineHeight: 22, color: colors.textMuted },
   link: { fontFamily: fonts.bold, color: colors.gold },
-});
+}));

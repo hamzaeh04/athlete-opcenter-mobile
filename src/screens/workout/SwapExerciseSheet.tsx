@@ -1,12 +1,12 @@
 import { useEffect, useState } from 'react';
-import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, Pressable, ScrollView, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 
 import type { RootStackParamList } from '../../navigation/types';
 import type { SwapOption } from '../../api/workoutTypes';
 import { api } from '../../api/endpoints';
-import { colors, fonts } from '../../theme';
+import { fonts, makeStyles, useTheme } from '../../theme';
 import { SlideUp } from '../../components/SlideUp';
 import { FormError, OutlineButton, PrimaryButton } from '../../components/ui';
 import { IconSquare } from '../../components/app';
@@ -26,6 +26,8 @@ const PAGE = 5;
  * exactly one (the server decides by date).
  */
 export default function SwapExerciseSheet({ navigation, route }: Props) {
+  const { colors } = useTheme();
+  const s = useStyles();
   const { date, itemKey, exerciseId } = route.params;
   const training = useTraining();
   const insets = useSafeAreaInsets();
@@ -132,7 +134,7 @@ export default function SwapExerciseSheet({ navigation, route }: Props) {
   );
 }
 
-const s = StyleSheet.create({
+const useStyles = makeStyles((colors) => ({
   root: { flex: 1, justifyContent: 'flex-end' },
   backdrop: { position: 'absolute', inset: 0, backgroundColor: 'rgba(0,0,0,0.62)' },
   sheet: {
@@ -161,4 +163,4 @@ const s = StyleSheet.create({
   noteText: { fontFamily: fonts.regular, fontSize: 13, color: colors.textCaption },
   more: { alignSelf: 'flex-start', paddingVertical: 12 },
   moreText: { fontFamily: fonts.bold, fontSize: 14, color: colors.gold },
-});
+}));

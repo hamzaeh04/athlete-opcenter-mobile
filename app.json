@@ -5,7 +5,7 @@
     "version": "1.0.0",
     "orientation": "portrait",
     "icon": "./assets/icon.png",
-    "userInterfaceStyle": "dark",
+    "userInterfaceStyle": "automatic",
     "backgroundColor": "#0a0a0f",
     "ios": {
       "supportsTablet": true,
@@ -40,7 +40,16 @@
           "imageWidth": 180
         }
       ],
-      "react-native-nitro-google-signin"
+      "react-native-nitro-google-signin",
+      [
+        "expo-notifications",
+        {
+          "icon": "./assets/android-icon-monochrome.png",
+          "color": "#d4a017",
+          "defaultChannel": "reminders",
+          "enableRemoteNotifications": true
+        }
+      ]
     ],
     "scheme": "athleteopcenter"
   }

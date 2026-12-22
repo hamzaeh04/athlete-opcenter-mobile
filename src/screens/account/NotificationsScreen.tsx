@@ -1,12 +1,12 @@
 import { useCallback, useState } from 'react';
-import { AppState, Linking, Platform, Pressable, StyleSheet, Text, View } from 'react-native';
+import { AppState, Linking, Platform, Pressable, Text, View } from 'react-native';
 import DateTimePicker from '@react-native-community/datetimepicker';
 import * as Notifications from 'expo-notifications';
 import { useFocusEffect } from '@react-navigation/native';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 
 import type { RootStackParamList } from '../../navigation/types';
-import { colors, fonts } from '../../theme';
+import { fonts, makeStyles, useTheme } from '../../theme';
 import { AppScreen, Card } from '../../components/app';
 import { formatTime } from '../../state/calendar';
 import { NotificationPrefs, useAccount } from '../../state/account';
@@ -15,6 +15,8 @@ import { BellRed, ChevronRightXs, ClockGoldSm, ExternalGold } from '../../assets
 type Props = NativeStackScreenProps<RootStackParamList, 'Notifications'>;
 
 export default function NotificationsScreen({ navigation }: Props) {
+  const { colors, scheme } = useTheme();
+  const s = useStyles();
   const { state, setNotifications } = useAccount();
   const prefs = state.notifications;
   const [blocked, setBlocked] = useState(false);
@@ -67,7 +69,7 @@ export default function NotificationsScreen({ navigation }: Props) {
                 value={prefs.reminderTime}
                 mode="time"
                 display={Platform.OS === 'ios' ? 'spinner' : 'default'}
-                themeVariant="dark"
+                themeVariant={scheme}
                 textColor={colors.text}
                 onChange={(e, d) => {
                   if (Platform.OS !== 'ios') setPickTime(false);
@@ -86,20 +88,22 @@ export default function NotificationsScreen({ navigation }: Props) {
 }
 
 function ToggleRow({ title, sub, value, onToggle, divided }: { title: string; sub: string; value: boolean; onToggle: () => void; divided?: boolean }) {
+  const { colors } = useTheme();
+  const s = useStyles();
   return (
     <Pressable style={[s.toggleRow, divided && s.divided]} onPress={onToggle} accessibilityRole="switch" accessibilityState={{ checked: value }}>
       <View style={{ flex: 1 }}>
         <Text style={s.toggleTitle}>{title}</Text>
         <Text style={s.toggleSub}>{sub}</Text>
       </View>
-      <View style={[s.track, value && { backgroundColor: colors.gold }]}>
-        <View style={[s.knob, value ? { left: 21, backgroundColor: colors.bg } : { left: 3, backgroundColor: colors.textMuted }]} />
+      <View style={[s.track, value && { backgroundColor: colors.goldFill }]}>
+        <View style={[s.knob, value ? { left: 21, backgroundColor: colors.onGold } : { left: 3, backgroundColor: colors.textMuted }]} />
       </View>
     </Pressable>
   );
 }
 
-const s = StyleSheet.create({
+const useStyles = makeStyles((colors) => ({
   blocked: {
     marginBottom: 18,
     padding: 16,
@@ -110,7 +114,7 @@ const s = StyleSheet.create({
   },
   blockedHead: { flexDirection: 'row', alignItems: 'center', gap: 10 },
   blockedTitle: { fontFamily: fonts.extrabold, fontSize: 15, color: colors.text },
-  blockedBody: { fontFamily: fonts.regular, fontSize: 13, lineHeight: 19, color: '#c8b0b0', paddingLeft: 28, paddingTop: 6 },
+  blockedBody: { fontFamily: fonts.regular, fontSize: 13, lineHeight: 19, color: colors.dangerBody, paddingLeft: 28, paddingTop: 6 },
   settingsBtn: {
     marginLeft: 28,
     marginTop: 12,
@@ -135,5 +139,5 @@ const s = StyleSheet.create({
   timeLeft: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   timeLabel: { fontFamily: fonts.regular, fontSize: 14, color: colors.textWarm },
   timeValue: { fontFamily: fonts.bold, fontSize: 14, color: colors.text },
-});
+}));
 

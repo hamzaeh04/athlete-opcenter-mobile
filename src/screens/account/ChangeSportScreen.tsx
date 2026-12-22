@@ -1,9 +1,9 @@
 import { useState } from 'react';
-import { StyleSheet, Text, View } from 'react-native';
+import { Text, View } from 'react-native';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 
 import type { RootStackParamList } from '../../navigation/types';
-import { colors, fonts } from '../../theme';
+import { fonts, makeStyles, useTheme } from '../../theme';
 import { FormError, PrimaryButton } from '../../components/ui';
 import { AppScreen } from '../../components/app';
 import { Badge, Chip, IconTile, Radio, SectionLabel, SelectCard } from '../../components/onboarding';
@@ -20,6 +20,8 @@ type Props = NativeStackScreenProps<RootStackParamList, 'ChangeSport'>;
  * goal are kept. The program is rebuilt for the new sport from the next workout.
  */
 export default function ChangeSportScreen({ navigation }: Props) {
+  const { colors } = useTheme();
+  const s = useStyles();
   const { state } = useOnboarding();
   const session = useSession();
   const { busy, error, submit } = useSubmit();
@@ -128,7 +130,7 @@ export default function ChangeSportScreen({ navigation }: Props) {
   );
 }
 
-const s = StyleSheet.create({
+const useStyles = makeStyles((colors) => ({
   title: { fontFamily: fonts.extrabold, fontSize: 22, color: colors.text },
   subtitle: { fontFamily: fonts.regular, fontSize: 14, color: colors.textMuted, paddingTop: 6, paddingBottom: 18 },
   card: { minHeight: 76, flexDirection: 'row', alignItems: 'center', gap: 14, paddingHorizontal: 16, paddingVertical: 12, marginBottom: 12 },
@@ -146,4 +148,4 @@ const s = StyleSheet.create({
   },
   warnTitle: { fontFamily: fonts.extrabold, fontSize: 14, color: colors.text },
   warnBody: { fontFamily: fonts.regular, fontSize: 13, lineHeight: 18, color: colors.textWarm, paddingTop: 3 },
-});
+}));

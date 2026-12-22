@@ -1,9 +1,9 @@
-import { StyleSheet, Text, View } from 'react-native';
+import { Text, View } from 'react-native';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import { useStepBack } from './useStepBack';
 
 import type { RootStackParamList } from '../../navigation/types';
-import { colors, fonts, radii } from '../../theme';
+import { fonts, radii, makeStyles } from '../../theme';
 import { FormError, PrimaryButton } from '../../components/ui';
 import { Badge, Chip, StepScreen, StepTitle } from '../../components/onboarding';
 import { SPORTS, useOnboarding } from '../../state/onboarding';
@@ -13,6 +13,7 @@ import { useSubmit } from '../../state/useSubmit';
 type Props = NativeStackScreenProps<RootStackParamList, 'PositionSelect'>;
 
 export default function PositionSelectScreen({ navigation }: Props) {
+  const s = useStyles();
   const back = useStepBack('PositionSelect');
   const { state, update } = useOnboarding();
   const allPicked = state.sports.length > 0 && state.sports.every((id) => state.positions[id]);
@@ -66,7 +67,7 @@ export default function PositionSelectScreen({ navigation }: Props) {
   );
 }
 
-const s = StyleSheet.create({
+const useStyles = makeStyles((colors) => ({
   card: {
     backgroundColor: colors.surface,
     borderWidth: 1,
@@ -80,4 +81,4 @@ const s = StyleSheet.create({
   head: { flexDirection: 'row', alignItems: 'center', gap: 10 },
   name: { fontFamily: fonts.extrabold, fontSize: 17, color: colors.text },
   chips: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, paddingTop: 14 },
-});
+}));

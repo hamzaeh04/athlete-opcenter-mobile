@@ -1,5 +1,7 @@
 import type { NavigatorScreenParams } from '@react-navigation/native';
 
+import type { Slot as MealSlot } from '../state/nutrition';
+
 export type MainTabParamList = {
   Home: undefined;
   WorkoutTab: undefined;
@@ -18,6 +20,8 @@ export type WorkoutSummaryParams = {
   unlocked?: string;
   /** Overrides the "Workout complete" heading (e.g. after a 3RM test). */
   title?: string;
+  /** False when the workout was finished early and doesn't count toward the streak. */
+  counted?: boolean;
   /** The finished workout's name (it may not be today's, e.g. yesterday's resumed). */
   planTitle?: string;
   /** Lifts below the athlete's best this time: they come back in the next workout. */
@@ -57,11 +61,18 @@ export type RootStackParamList = {
   LogMetric: { metric?: string } | undefined;
   CustomMetric: { id?: string } | undefined;
   AddFood: undefined;
+  /** A meal guide recipe; `servings` is the suggested portion. */
+  Recipe: { recipeId: string; slot: MealSlot; servings?: number; name?: string };
+  /** New recipe, or edit one of the athlete's own. */
+  RecipeBuilder: { recipeId?: string } | undefined;
 
   Settings: undefined;
   EditProfile: undefined;
   ChangeSport: undefined;
   Notifications: undefined;
+  /** The bell: the latest reminders (sheet), and the full list. */
+  InboxPeek: undefined;
+  Inbox: undefined;
   Subscription: undefined;
   Paywall: { plan?: 'annual' | 'monthly' } | undefined;
   DeleteAccount: undefined;

@@ -6,21 +6,24 @@
     "development": {
       "developmentClient": true,
       "distribution": "internal",
-      "channel": "development"
+      "channel": "development",
+      "environment": "development"
     },
     "staging": {
       "distribution": "internal",
       "channel": "staging",
       "env": {
-        "EXPO_PUBLIC_API_URL": "https://staging-api.athleteopcenter.com"
-      }
+        "EXPO_PUBLIC_API_URL": "https://us-central1-athlete-op-center.cloudfunctions.net/api"
+      },
+      "environment": "preview"
     },
     "production": {
       "autoIncrement": true,
       "channel": "production",
       "env": {
-        "EXPO_PUBLIC_API_URL": "https://app.yourwebsitemockup.net"
-      }
+        "EXPO_PUBLIC_API_URL": "https://us-central1-athlete-op-center.cloudfunctions.net/api"
+      },
+      "environment": "production"
     }
   },
   "submit": {

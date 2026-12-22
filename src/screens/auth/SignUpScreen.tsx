@@ -1,10 +1,10 @@
 import { useEffect, useState } from 'react';
-import { Pressable, StyleSheet, Text } from 'react-native';
+import { Pressable, Text } from 'react-native';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 
 import type { RootStackParamList } from '../../navigation/types';
-import { colors, fonts } from '../../theme';
-import { FormError, NavHeader, OrDivider, OutlineButton, PrimaryButton, RuleRow, Screen, Spacer, TextField, styles as ui } from '../../components/ui';
+import { fonts, makeStyles } from '../../theme';
+import { FormError, NavHeader, OrDivider, OutlineButton, PrimaryButton, RuleRow, Screen, Spacer, TextField, useUiStyles } from '../../components/ui';
 import { passwordRules } from './passwordRules';
 import { Mail, Lock, Apple, Google } from '../../assets/icons';
 import { errorMessage, useSession } from '../../state/session';
@@ -15,6 +15,8 @@ import { EMAIL_ERROR, isEmail } from './email';
 type Props = NativeStackScreenProps<RootStackParamList, 'SignUp'>;
 
 export default function SignUpScreen({ navigation }: Props) {
+  const ui = useUiStyles();
+  const s = useStyles();
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [confirm, setConfirm] = useState('');
@@ -138,7 +140,7 @@ export default function SignUpScreen({ navigation }: Props) {
   );
 }
 
-const s = StyleSheet.create({
+const useStyles = makeStyles((colors) => ({
   footer: { alignItems: 'center', paddingTop: 20 },
   footerText: { fontFamily: fonts.regular, fontSize: 15, color: colors.textMuted },
-});
+}));

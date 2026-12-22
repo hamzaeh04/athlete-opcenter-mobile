@@ -6,7 +6,7 @@ import Svg, { Defs, RadialGradient, Rect, Stop } from 'react-native-svg';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 
 import type { RootStackParamList } from '../../navigation/types';
-import { colors, fonts, goldDiagonal, goldHorizontal } from '../../theme';
+import { fonts, goldDiagonal, goldHorizontal, makeStyles, useTheme } from '../../theme';
 import { SPORTS, useOnboarding } from '../../state/onboarding';
 import { BuildTarget, CheckSm } from '../../assets/icons';
 
@@ -15,6 +15,8 @@ type Props = NativeStackScreenProps<RootStackParamList, 'ProgramBuild'>;
 const STEP_MS = 700;
 
 export default function ProgramBuildScreen({ navigation, route }: Props) {
+  const { colors } = useTheme();
+  const s = useStyles();
   const { state } = useOnboarding();
   const firstName = state.name.trim().split(/\s+/)[0] || 'you';
 
@@ -56,7 +58,7 @@ export default function ProgramBuildScreen({ navigation, route }: Props) {
       <Svg style={StyleSheet.absoluteFill} preserveAspectRatio="none" viewBox="0 0 390 797">
         <Defs>
           <RadialGradient id="glow" cx="195" cy="398.5" rx="380" ry="320" gradientUnits="userSpaceOnUse">
-            <Stop offset="0" stopColor="#1a1708" />
+            <Stop offset="0" stopColor={colors.goldTint} />
             <Stop offset="0.75" stopColor={colors.bg} />
           </RadialGradient>
         </Defs>
@@ -88,7 +90,7 @@ export default function ProgramBuildScreen({ navigation, route }: Props) {
           return (
             <View key={label} style={s.row}>
               {complete ? (
-                <LinearGradient {...goldDiagonal} style={[s.dot, { borderColor: colors.gold }]}>
+                <LinearGradient {...goldDiagonal} style={[s.dot, { borderColor: colors.goldFill }]}>
                   <CheckSm width={14} height={14} />
                 </LinearGradient>
               ) : (
@@ -103,7 +105,7 @@ export default function ProgramBuildScreen({ navigation, route }: Props) {
   );
 }
 
-const s = StyleSheet.create({
+const useStyles = makeStyles((colors) => ({
   screen: { flex: 1, backgroundColor: colors.bg },
   body: { flex: 1, paddingTop: 70, paddingHorizontal: 24 },
   hero: { alignItems: 'center' },
@@ -124,4 +126,4 @@ const s = StyleSheet.create({
   dot: { width: 24, height: 24, borderRadius: 12, borderWidth: 2, alignItems: 'center', justifyContent: 'center' },
   rowText: { fontFamily: fonts.medium, fontSize: 15, color: colors.text, flexShrink: 1 },
   rowActive: { fontFamily: fonts.bold, color: colors.gold },
-});
+}));

@@ -15,21 +15,33 @@ import { SkillsProvider } from './src/state/skills';
 import { ProgressProvider } from './src/state/progress';
 import { NutritionProvider } from './src/state/nutrition';
 import { AccountProvider } from './src/state/account';
-import { colors, fontAssets, fonts } from './src/theme';
+import { setupNotificationHandling } from './src/notifications/push';
+import { fontAssets, fonts, ThemeProvider, useTheme } from './src/theme';
 
 // The splash stays up until fonts are in and the stored session is checked,
 // so the first thing the athlete sees is their real screen, not a spinner.
 SplashScreen.preventAutoHideAsync().catch(() => undefined);
+// Reminders arriving while the app is open show as banners.
+setupNotificationHandling();
 SplashScreen.setOptions({ fade: true, duration: 250 });
 
 export default function App() {
+  return (
+    <ThemeProvider>
+      <ThemedApp />
+    </ThemeProvider>
+  );
+}
+
+function ThemedApp() {
+  const { colors, scheme } = useTheme();
   const [fontsLoaded] = useFonts(fontAssets);
 
   if (!fontsLoaded) return <View style={{ flex: 1, backgroundColor: colors.bg }} />;
 
   return (
     <SafeAreaProvider>
-      <StatusBar style="light" />
+      <StatusBar style={scheme === 'dark' ? 'light' : 'dark'} />
       <OnboardingProvider>
         <SessionProvider>
           <TrainingProvider>
@@ -55,6 +67,7 @@ export default function App() {
 
 /** Waits for the stored session to be checked, so the first screen is the right one. */
 function SessionGate() {
+  const { colors } = useTheme();
   const { status, homeRoute, retry } = useSession();
 
   useEffect(() => {

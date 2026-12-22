@@ -1,9 +1,9 @@
 import { useState } from 'react';
-import { Modal, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Modal, Pressable, ScrollView, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import type { MissedDay, PlannedItem } from '../../api/workoutTypes';
-import { colors, fonts } from '../../theme';
+import { fonts, makeStyles, useTheme } from '../../theme';
 import { SlideUp } from '../../components/SlideUp';
 import { OutlineButton, PrimaryButton } from '../../components/ui';
 import { haptic } from '../../ux/feedback';
@@ -48,6 +48,8 @@ export function MissedDaySheet({
   onResume?: () => void;
   onViewAll: () => void;
 }) {
+  const { colors } = useTheme();
+  const s = useStyles();
   const insets = useSafeAreaInsets();
   const [picked, setPicked] = useState<Set<string>>(() => new Set());
   const day = weekday(missed.date);
@@ -113,7 +115,7 @@ export function MissedDaySheet({
   );
 }
 
-const s = StyleSheet.create({
+const useStyles = makeStyles((colors) => ({
   root: { flex: 1, justifyContent: 'flex-end' },
   backdrop: { position: 'absolute', inset: 0, backgroundColor: 'rgba(0,0,0,0.62)' },
   sheet: {
@@ -132,10 +134,10 @@ const s = StyleSheet.create({
   row: { flexDirection: 'row', alignItems: 'center', gap: 14, paddingVertical: 12 },
   divided: { borderTopWidth: 1, borderTopColor: colors.divider },
   box: { width: 24, height: 24, borderRadius: 6, borderWidth: 2, borderColor: colors.borderStrong, alignItems: 'center', justifyContent: 'center' },
-  boxOn: { backgroundColor: colors.gold, borderColor: colors.gold },
+  boxOn: { backgroundColor: colors.goldFill, borderColor: colors.goldFill },
   tick: { fontFamily: fonts.extrabold, fontSize: 14, color: '#0a0a0f' },
   name: { fontFamily: fonts.bold, fontSize: 16, color: colors.text },
   meta: { fontFamily: fonts.regular, fontSize: 13, color: colors.textHint, paddingTop: 2 },
   links: { flexDirection: 'row', justifyContent: 'space-between', paddingTop: 6, paddingHorizontal: 4 },
   link: { fontFamily: fonts.bold, fontSize: 14, color: colors.gold },
-});
+}));

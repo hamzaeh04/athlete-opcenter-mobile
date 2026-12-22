@@ -1,10 +1,11 @@
 import { useEffect, useState } from 'react';
 import { Animated, DimensionValue, StyleProp, View, ViewStyle } from 'react-native';
 
-import { colors, radii } from '../theme';
+import { radii, useTheme } from '../theme';
 
 /** A softly pulsing placeholder block shown where content is still loading. */
 export function Skeleton({ width = '100%', height = 14, radius = 8, style }: { width?: DimensionValue; height?: number; radius?: number; style?: StyleProp<ViewStyle> }) {
+  const { colors } = useTheme();
   const [pulse] = useState(() => new Animated.Value(0.35));
   useEffect(() => {
     const loop = Animated.loop(
@@ -21,6 +22,7 @@ export function Skeleton({ width = '100%', height = 14, radius = 8, style }: { w
 
 /** A card-shaped placeholder: a title line and a few rows. */
 export function SkeletonCard({ rows = 3, style }: { rows?: number; style?: StyleProp<ViewStyle> }) {
+  const { colors } = useTheme();
   return (
     <View style={[{ backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.divider, borderRadius: radii.card, padding: 16, gap: 12 }, style]}>
       <Skeleton width="45%" height={16} />

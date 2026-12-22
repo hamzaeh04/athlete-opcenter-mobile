@@ -1,9 +1,9 @@
 import { useState } from 'react';
-import { StyleSheet, Text, View } from 'react-native';
+import { Text, View } from 'react-native';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 
 import type { RootStackParamList } from '../../navigation/types';
-import { colors, fonts } from '../../theme';
+import { fonts, makeStyles } from '../../theme';
 import { FormError, OutlineButton, PrimaryButton, TextField } from '../../components/ui';
 import { AppScreen } from '../../components/app';
 import { Chip, IconTile, SectionLabel } from '../../components/onboarding';
@@ -16,6 +16,7 @@ import { formatWeightInput, parseWeight, WEIGHT_RANGE_LB } from '../../state/uni
 type Props = NativeStackScreenProps<RootStackParamList, 'EditProfile'>;
 
 export default function EditProfileScreen({ navigation }: Props) {
+  const s = useStyles();
   const { state } = useOnboarding();
   const session = useSession();
   const { busy, error, setError, submit } = useSubmit();
@@ -100,7 +101,7 @@ export default function EditProfileScreen({ navigation }: Props) {
   );
 }
 
-const s = StyleSheet.create({
+const useStyles = makeStyles((colors) => ({
   label: { paddingTop: 10, paddingBottom: 8 },
   wrap: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, paddingBottom: 10 },
   sportCard: {
@@ -116,4 +117,4 @@ const s = StyleSheet.create({
   sportName: { fontFamily: fonts.extrabold, fontSize: 17, color: colors.text },
   sportPosition: { fontFamily: fonts.regular, fontSize: 13, color: colors.textMuted, paddingTop: 2 },
   sportNote: { fontFamily: fonts.regular, fontSize: 12, lineHeight: 17, color: colors.textHint },
-});
+}));

@@ -1,10 +1,10 @@
-import { StyleSheet, Text, View } from 'react-native';
+import { Text, View } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import { useStepBack } from './useStepBack';
 
 import type { RootStackParamList } from '../../navigation/types';
-import { colors, fonts, radii } from '../../theme';
+import { fonts, radii, makeStyles, useTheme } from '../../theme';
 import { FormError, PrimaryButton, TextField } from '../../components/ui';
 import { SectionLabel, Segmented, StepScreen, StepTitle } from '../../components/onboarding';
 import { ageFromDob, formatDobInput, Gender, Units, useOnboarding } from '../../state/onboarding';
@@ -22,6 +22,8 @@ const MAX_AGE = 18;
 const tierLabel = (age: number | null) => (age == null || age < MIN_AGE || age > MAX_AGE ? '14–18' : age <= 15 ? '14–15' : age <= 17 ? '16–17' : '18');
 
 export default function AthleteProfileScreen({ navigation }: Props) {
+  const { goldGlow } = useTheme();
+  const s = useStyles();
   const back = useStepBack('AthleteProfile');
   const { state, update } = useOnboarding();
   const age = ageFromDob(state.dob);
@@ -151,7 +153,7 @@ export default function AthleteProfileScreen({ navigation }: Props) {
       </View>
 
       <LinearGradient
-        colors={['#1f1a08', '#15130a', '#121210']}
+        colors={goldGlow.colors}
         locations={[0.037, 0.593, 0.963]}
         start={{ x: 0.44, y: 0 }}
         end={{ x: 0.56, y: 1 }}
@@ -165,7 +167,7 @@ export default function AthleteProfileScreen({ navigation }: Props) {
   );
 }
 
-const s = StyleSheet.create({
+const useStyles = makeStyles((colors) => ({
   errorRow: { flexDirection: 'row', alignItems: 'center', gap: 6, minHeight: 15, marginBottom: 16 },
   errorText: { fontFamily: fonts.regular, fontSize: 12, color: colors.dangerText },
   unitsRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingBottom: 16 },
@@ -182,4 +184,4 @@ const s = StyleSheet.create({
   },
   tierLabel: { flex: 1, fontFamily: fonts.regular, fontSize: 14, color: colors.textSoft },
   tierValue: { fontFamily: fonts.black, fontSize: 17, color: colors.gold },
-});
+}));

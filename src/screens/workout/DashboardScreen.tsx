@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
-import { Alert, Pressable, RefreshControl, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Alert, Pressable, RefreshControl, ScrollView, Text, View } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useIsFocused, type CompositeScreenProps } from '@react-navigation/native';
@@ -7,13 +7,15 @@ import type { BottomTabScreenProps } from '@react-navigation/bottom-tabs';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 
 import type { MainTabParamList, RootStackParamList } from '../../navigation/types';
-import { colors, fonts, goldDiagonal, radii } from '../../theme';
+import { fonts, goldDiagonal, radii, makeStyles, useTheme } from '../../theme';
 import { Card, GlowCard, GoldButton, LinkText } from '../../components/app';
 import { AppMark } from '../../components/brand';
 import { SPORTS, SportId, useOnboarding } from '../../state/onboarding';
 import { useProgress } from '../../state/progress';
 import { useSession } from '../../state/session';
+import { useAccount } from '../../state/account';
 import { useTraining } from '../../state/training';
+import { useNutrition, type Slot } from '../../state/nutrition';
 import { dateKey, EVENT_TYPES, parseKey, sortByStart, useCalendar } from '../../state/calendar';
 import type { IconComponent } from '../../assets/icons';
 import { Skeleton } from '../../components/Skeleton';
@@ -22,6 +24,7 @@ import { canContinue, hasWork } from '../../sync/summary';
 import { MissedDaySheet } from './MissedDaySheet';
 import {
   ArmCare,
+  Bell,
   CatCooldown,
   CatSpeed,
   CatStrength,
@@ -57,12 +60,13 @@ const BLOCK_LABEL: Record<string, string> = {
 };
 
 
-// Sample data until the nutrition API exists.
-const MEALS = [
-  { slot: 'PRE', meal: 'Oatmeal + banana', when: '1–2 hrs before' },
-  { slot: 'POST', meal: 'Chicken rice bowl', when: 'Within 30 min' },
-  { slot: 'DINNER', meal: 'Salmon + sweet potato', when: 'Evening' },
+/** The three meals the Home card shows, in this order, from today's guide. */
+const CARD_SLOTS: { slot: Slot; label: string }[] = [
+  { slot: 'pre', label: 'PRE' },
+  { slot: 'post', label: 'POST' },
+  { slot: 'dinner', label: 'DINNER' },
 ];
+const DAY_TYPE_LABEL = { strength: 'Strength day', speed: 'Speed day', rest: 'Rest day' } as const;
 
 /** "Monday" for a YYYY-MM-DD date. */
 function dayName(date: string) {
@@ -75,10 +79,14 @@ function greeting(d: Date) {
 }
 
 export default function DashboardScreen({ navigation }: Props) {
+  const { colors } = useTheme();
+  const s = useStyles();
   const { state: profile } = useOnboarding();
   const progress = useProgress();
   const session = useSession();
+  const { unread } = useAccount();
   const training = useTraining();
+  const nutrition = useNutrition();
   const apiProfile = session.me?.profile;
   const sports: SportId[] = profile.sports;
   // The chip moves the moment it's tapped; the server catches up behind it.
@@ -205,11 +213,11 @@ export default function DashboardScreen({ navigation }: Props) {
   const todays = allEvents.filter((e) => e.date === todayKey).sort(sortByStart);
   const nextGame = allEvents.filter((e) => e.type === 'game' && e.date > todayKey).sort((a, b) => a.date.localeCompare(b.date))[0];
   const EVENTS = [
-    ...todays.slice(0, 2).map((e) => ({ color: EVENT_TYPES[e.type].color, title: `${e.title} · ${e.start}`, when: undefined as string | undefined })),
+    ...todays.slice(0, 2).map((e) => ({ color: colors[EVENT_TYPES[e.type].color], title: `${e.title} · ${e.start}`, when: undefined as string | undefined })),
     ...(nextGame
       ? [
           {
-            color: EVENT_TYPES.game.color,
+            color: colors[EVENT_TYPES.game.color],
             title: `${nextGame.title} · `,
             when: `${parseKey(nextGame.date).toLocaleDateString('en-US', { weekday: 'short' })} ${nextGame.start}`,
           },
@@ -231,6 +239,10 @@ export default function DashboardScreen({ navigation }: Props) {
               {greeting(now)}, {firstName}
             </Text>
           </View>
+          <Pressable style={({ pressed }) => [s.settings, pressed && s.pressed]} onPress={() => navigation.navigate('InboxPeek')} accessibilityLabel="Notifications">
+            <Bell width={20} height={20} />
+            {unread ? <View style={s.unreadDot} /> : null}
+          </Pressable>
           <Pressable style={({ pressed }) => [s.settings, pressed && s.pressed]} onPress={() => navigation.navigate('Settings')} accessibilityLabel="Settings">
             <Settings width={20} height={20} />
           </Pressable>
@@ -320,8 +332,8 @@ export default function DashboardScreen({ navigation }: Props) {
             {sports.map((id) => {
               const Icon = id === 'soccer' ? ChipSoccer : ChipBaseballActive;
               return id === activeSport ? (
-                <LinearGradient key={id} {...goldDiagonal} style={[s.chip, { borderColor: colors.gold }]}>
-                  <Icon width={16} height={16} tintColor={colors.bg} />
+                <LinearGradient key={id} {...goldDiagonal} style={[s.chip, { borderColor: colors.goldFill }]}>
+                  <Icon width={16} height={16} tintColor={colors.onGold} />
                   <Text style={[s.chipText, s.chipTextOn]}>{SPORTS[id].name}</Text>
                 </LinearGradient>
               ) : (
@@ -415,18 +427,24 @@ export default function DashboardScreen({ navigation }: Props) {
         <Card style={s.section}>
           <View style={s.rowBetween}>
             <Text style={s.cardTitle}>
-              Nutrition · <Text style={{ color: colors.gold }}>Strength day</Text>
+              Nutrition · <Text style={{ color: colors.gold }}>{DAY_TYPE_LABEL[nutrition.dayType]}</Text>
             </Text>
             <LinkText onPress={() => navigation.navigate('NutritionTab')}>All</LinkText>
           </View>
           <View style={s.meals}>
-            {MEALS.map((m) => (
-              <Pressable key={m.slot} style={({ pressed }) => [s.meal, pressed && s.pressed]} onPress={() => navigation.navigate('NutritionTab')}>
-                <Text style={s.mealSlot}>{m.slot}</Text>
-                <Text style={s.mealName}>{m.meal}</Text>
-                <Text style={s.mealWhen}>{m.when}</Text>
-              </Pressable>
-            ))}
+            {CARD_SLOTS.map(({ slot, label }) => {
+              const meal = nutrition.guide.find((m) => m.slot === slot);
+              if (!meal) return null;
+              return (
+                <Pressable key={slot} style={({ pressed }) => [s.meal, pressed && s.pressed]} onPress={() => navigation.navigate('NutritionTab')}>
+                  <Text style={s.mealSlot}>{label}</Text>
+                  <Text style={s.mealName} numberOfLines={2}>
+                    {meal.name}
+                  </Text>
+                  <Text style={s.mealWhen}>{meal.time}</Text>
+                </Pressable>
+              );
+            })}
           </View>
         </Card>
 
@@ -483,7 +501,7 @@ export default function DashboardScreen({ navigation }: Props) {
 
 const WEEKDAYS = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
 
-const s = StyleSheet.create({
+const useStyles = makeStyles((colors) => ({
   brand: { flexDirection: 'row', alignItems: 'center', gap: 14, paddingVertical: 6 },
   wordmark: { fontFamily: fonts.black, fontSize: 22, letterSpacing: -0.5, color: colors.text },
   tagline: { fontFamily: fonts.bold, fontSize: 10, letterSpacing: 2, color: colors.textMuted, paddingTop: 4 },
@@ -491,6 +509,7 @@ const s = StyleSheet.create({
   body: { paddingTop: 4, paddingHorizontal: 20, paddingBottom: 20, gap: 10 },
   section: { paddingHorizontal: 16, paddingVertical: 14 },
   pressed: { opacity: 0.7 },
+  unreadDot: { position: 'absolute', top: 8, right: 8, width: 9, height: 9, borderRadius: 5, backgroundColor: colors.goldFill, borderWidth: 1.5, borderColor: colors.bg },
   offline: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -532,12 +551,12 @@ const s = StyleSheet.create({
     justifyContent: 'center',
   },
   avatar: { width: 44, height: 44, borderRadius: 22, alignItems: 'center', justifyContent: 'center' },
-  avatarText: { fontFamily: fonts.black, fontSize: 17, color: colors.bg },
+  avatarText: { fontFamily: fonts.black, fontSize: 17, color: colors.onGold },
 
   chips: { flexDirection: 'row', gap: 8 },
   chip: { height: 38, flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: 16, borderRadius: 19, borderWidth: 1 },
   chipText: { fontFamily: fonts.semibold, fontSize: 14, color: colors.textSoft },
-  chipTextOn: { fontFamily: fonts.extrabold, color: colors.bg },
+  chipTextOn: { fontFamily: fonts.extrabold, color: colors.onGold },
 
   cardTitle: { fontFamily: fonts.extrabold, fontSize: 16, color: colors.text },
   calRow: { flexDirection: 'row', alignItems: 'center', gap: 14, paddingTop: 10 },
@@ -584,7 +603,7 @@ const s = StyleSheet.create({
     paddingHorizontal: 12,
     paddingVertical: 9,
     borderRadius: radii.md,
-    backgroundColor: 'rgba(10,10,15,0.55)',
+    backgroundColor: colors.overlayPanel,
     borderWidth: 1,
     borderColor: 'rgba(212,160,23,0.2)',
   },
@@ -610,4 +629,4 @@ const s = StyleSheet.create({
   mealName: { fontFamily: fonts.regular, fontSize: 12, lineHeight: 15, color: colors.text, paddingTop: 4 },
   mealWhen: { fontFamily: fonts.regular, fontSize: 10, color: colors.textDim, paddingTop: 3 },
 
-});
+}));

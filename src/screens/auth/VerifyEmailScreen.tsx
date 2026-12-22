@@ -1,11 +1,11 @@
 import { type ComponentRef, useCallback, useEffect, useRef, useState } from 'react';
-import { ActivityIndicator, Animated, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
+import { ActivityIndicator, Animated, Pressable, Text, TextInput, View } from 'react-native';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 
 import type { RootStackParamList } from '../../navigation/types';
 import { ApiError } from '../../api/client';
-import { colors, fonts, radii } from '../../theme';
-import { FormError, OutlineButton, Screen, Spacer, styles as ui } from '../../components/ui';
+import { fonts, radii, makeStyles, useTheme } from '../../theme';
+import { FormError, OutlineButton, Screen, Spacer, useUiStyles } from '../../components/ui';
 import { errorMessage, useSession } from '../../state/session';
 import { haptic } from '../../ux/feedback';
 import { CheckLg, MailGold } from '../../assets/icons';
@@ -20,6 +20,9 @@ const LENGTH = 6;
  * pasting and the keyboard's "code from Mail/Messages" suggestion all work.
  */
 export default function VerifyEmailScreen({ navigation }: Props) {
+  const { colors } = useTheme();
+  const ui = useUiStyles();
+  const s = useStyles();
   const session = useSession();
   const [email, setEmail] = useState(session.me?.user.email ?? '');
   const [code, setCode] = useState('');
@@ -194,7 +197,7 @@ export default function VerifyEmailScreen({ navigation }: Props) {
   );
 }
 
-const s = StyleSheet.create({
+const useStyles = makeStyles((colors) => ({
   iconWrap: {
     width: 64,
     height: 64,
@@ -237,4 +240,4 @@ const s = StyleSheet.create({
   },
   testText: { fontFamily: fonts.semibold, fontSize: 13, color: colors.textWarm, textAlign: 'center' },
   hint: { fontFamily: fonts.regular, fontSize: 13, lineHeight: 19, color: colors.textDim, textAlign: 'center', paddingTop: 14 },
-});
+}));

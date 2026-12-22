@@ -1,10 +1,10 @@
 import { useRef, useState, type ComponentRef } from 'react';
-import { ActivityIndicator, Alert, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
+import { ActivityIndicator, Alert, Pressable, Text, TextInput, View } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 
 import type { RootStackParamList } from '../../navigation/types';
-import { colors, fonts, goldDiagonal, radii } from '../../theme';
+import { fonts, goldDiagonal, radii, makeStyles, useTheme } from '../../theme';
 import { FormError, PrimaryButton } from '../../components/ui';
 import { AppScreen, Card } from '../../components/app';
 import { PickerField } from '../../components/fields';
@@ -32,6 +32,7 @@ function draftFor(template: SkillTemplate, mine: ActiveSkillPlan | null): Draft 
 }
 
 export default function PracticePlanScreen({ navigation, route }: Props) {
+  const { colors } = useTheme();
   const { plans, template: find, save: savePlan, stop } = useSkills();
   const template = find(route.params.templateId);
   if (!template) {
@@ -58,6 +59,8 @@ function PlanForm({
   onStop: () => Promise<void>;
   navigation: Props['navigation'];
 }) {
+  const { colors } = useTheme();
+  const s = useStyles();
   const [plan, setPlan] = useState<Draft>(() => draftFor(template, active));
   const [editing, setEditing] = useState<string | null>(null);
   const doseRef = useRef<ComponentRef<typeof TextInput>>(null);
@@ -145,7 +148,7 @@ function PlanForm({
           return on ? (
             <Pressable key={i} onPress={toggle}>
               <LinearGradient {...goldDiagonal} style={s.day}>
-                <Text style={[s.dayText, { fontFamily: fonts.extrabold, color: colors.bg }]}>{d}</Text>
+                <Text style={[s.dayText, { fontFamily: fonts.extrabold, color: colors.onGold }]}>{d}</Text>
               </LinearGradient>
             </Pressable>
           ) : (
@@ -257,7 +260,7 @@ function PlanForm({
   );
 }
 
-const s = StyleSheet.create({
+const useStyles = makeStyles((colors) => ({
   focus: { fontFamily: fonts.regular, fontSize: 15, lineHeight: 22, color: colors.textWarm },
   meta: { fontFamily: fonts.regular, fontSize: 13, color: colors.textCaption, paddingTop: 6, paddingBottom: 18 },
   stop: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6, paddingTop: 16 },
@@ -305,4 +308,4 @@ const s = StyleSheet.create({
   },
   armText: { flex: 1, fontFamily: fonts.regular, fontSize: 14, color: colors.text },
   armView: { fontFamily: fonts.bold, fontSize: 14, color: colors.gold },
-});
+}));

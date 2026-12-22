@@ -10,7 +10,7 @@ import {
   signInWithEmailAndPassword,
 } from 'firebase/auth';
 
-import { ApiError, endSession, hasSession, onSignedOut } from '../api/client';
+import { ApiError, endSession, hasSession, onSignedOut, onSubscriptionRequired } from '../api/client';
 import { api } from '../api/endpoints';
 import { authError } from '../auth/errors';
 import { auth } from '../auth/firebase';
@@ -20,6 +20,7 @@ import { appleCredential, googleIdToken } from '../auth/social';
 import { useOnboarding } from './onboarding';
 import { deviceTimeZone } from './units';
 import { readJson, removeKeys, writeJson } from '../sync/storage';
+import { unregisterPush } from '../notifications/push';
 
 /** The last account the API returned, so the app opens offline. */
 const ME_CACHE = 'session.me';
@@ -47,6 +48,10 @@ type Ctx = {
   sendEmailCode(resend?: boolean): ReturnType<typeof api.sendEmailCode>;
   /** Checks the code, refreshes the account, and returns where to go next. */
   verifyEmail(code: string): Promise<keyof RootStackParamList>;
+  /** Loads the account from the API again (after a purchase, a deletion request…). */
+  refresh(): Promise<Me | null>;
+  /** Replaces the profile held in memory (optimistic updates). */
+  setProfile(profile: ApiProfile): void;
 };
 
 const SessionContext = createContext<Ctx | null>(null);
@@ -67,8 +72,10 @@ export const needsEmailCode = (me: Me | null) => !!me && me.user.role === 'athle
 export function routeFor(me: Me | null): keyof RootStackParamList {
   if (!me?.profile) return 'Login';
   if (needsEmailCode(me)) return 'VerifyEmail';
+  if (me.profile.deletion) return 'DeletionScheduled';
   const step = me.profile.onboarding.nextStep;
-  return step ? STEP_ROUTE[step] : 'Main';
+  if (step) return STEP_ROUTE[step];
+  return me.billing.premiumRequired && !me.billing.premium ? 'Paywall' : 'Main';
 }
 
 type Restored = { status: Exclude<SessionStatus, 'loading'>; me?: Me; /** From the device, not the API (offline start). */ cached?: boolean };
@@ -122,6 +129,18 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     [applyMe],
   );
 
+  // The API refused a feature because the trial or subscription ended: reload the account so the app shows the paywall.
+  useEffect(
+    () =>
+      onSubscriptionRequired(() => {
+        api
+          .me()
+          .then((next) => next.profile && applyMe(next))
+          .catch(() => undefined);
+      }),
+    [applyMe],
+  );
+
   /** Applies what restoreSession() found. */
   const applyRestored = useCallback(
     (result: Restored) => {
@@ -156,13 +175,25 @@ export function SessionProvider({ children }: { children: ReactNode }) {
         if (stale.current && !result.cached && result.status !== 'offline') applyRestored(result);
       });
     };
-    const sub = AppState.addEventListener('change', (state) => state === 'active' && recheck());
+    // Back in the foreground while signed in: pick up subscription and deletion changes made elsewhere.
+    const refetch = () => {
+      if (stale.current || !meRef.current) return;
+      api
+        .me()
+        .then((next) => meRef.current && next.profile && applyMe(next))
+        .catch(() => undefined);
+    };
+    const sub = AppState.addEventListener('change', (state) => {
+      if (state !== 'active') return;
+      recheck();
+      refetch();
+    });
     const interval = setInterval(recheck, 30_000);
     return () => {
       sub.remove();
       clearInterval(interval);
     };
-  }, [applyRestored]);
+  }, [applyRestored, applyMe]);
 
   useEffect(
     () =>
@@ -233,6 +264,8 @@ export function SessionProvider({ children }: { children: ReactNode }) {
         }
       },
       signOut: async () => {
+        // This phone must stop getting the account's reminders; then Firebase forgets the sign-in.
+        await unregisterPush();
         await endSession();
         applyMe(null);
         reset();
@@ -254,6 +287,17 @@ export function SessionProvider({ children }: { children: ReactNode }) {
         applyMe(next);
         return routeFor(next);
       },
+      refresh: async () => {
+        try {
+          const next = await api.me();
+          applyMe(next);
+          return next;
+        } catch (error) {
+          if (error instanceof ApiError && error.status === 0) return meRef.current;
+          throw error;
+        }
+      },
+      setProfile: (profile) => applyProfile(profile),
       completeOnboarding: async () => {
         const result = await api.completeOnboarding();
         applyProfile(result.profile);
