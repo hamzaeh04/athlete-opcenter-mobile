@@ -6,7 +6,7 @@ import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import type { RootStackParamList } from '../../navigation/types';
 import { api } from '../../api/endpoints';
 import type { Measure, RecipeDetail } from '../../api/nutritionTypes';
-import { colors, fonts, radii } from '../../theme';
+import { fonts, radii, makeStyles, useTheme } from '../../theme';
 import { FormError, PrimaryButton } from '../../components/ui';
 import { AppScreen, Card } from '../../components/app';
 import { fmtQty, fmtServings, scaleMacros, SLOTS, TINTS, useNutrition } from '../../state/nutrition';
@@ -22,6 +22,8 @@ const MAX = 10;
 const scaled = (m: Measure | null, by: number) => (m ? fmtQty(m.amount * by, m.unit) : null);
 
 export default function RecipeScreen({ navigation, route }: Props) {
+  const { colors } = useTheme();
+  const s = useStyles();
   const { recipeId, slot, servings: suggested, name: knownName } = route.params;
   const { add } = useNutrition();
   const [recipe, setRecipe] = useState<RecipeDetail | null>(null);
@@ -190,6 +192,7 @@ export default function RecipeScreen({ navigation, route }: Props) {
 }
 
 function StepButton({ label, onPress, disabled, a11y }: { label: string; onPress: () => void; disabled: boolean; a11y: string }) {
+  const s = useStyles();
   return (
     <Pressable onPress={onPress} disabled={disabled} style={[s.stepBtn, disabled && { opacity: 0.35 }]} accessibilityRole="button" accessibilityLabel={a11y} hitSlop={6}>
       <Text style={s.stepBtnText}>{label}</Text>
@@ -198,6 +201,7 @@ function StepButton({ label, onPress, disabled, a11y }: { label: string; onPress
 }
 
 function Macro({ value, label, color }: { value: string; label: string; color: string }) {
+  const s = useStyles();
   return (
     <View style={{ flex: 1, alignItems: 'center' }}>
       <Text style={[s.macroValue, { color }]}>{value}</Text>
@@ -206,8 +210,8 @@ function Macro({ value, label, color }: { value: string; label: string; color: s
   );
 }
 
-const s = StyleSheet.create({
-  hero: { height: 180, borderRadius: radii.card, overflow: 'hidden', alignItems: 'center', justifyContent: 'center', borderWidth: 1, borderColor: 'rgba(255,255,255,0.06)' },
+const useStyles = makeStyles((colors) => ({
+  hero: { height: 180, borderRadius: radii.card, overflow: 'hidden', alignItems: 'center', justifyContent: 'center', borderWidth: 1, borderColor: colors.hairline },
   slot: { fontFamily: fonts.extrabold, fontSize: 11, letterSpacing: 1.8, textTransform: 'uppercase', color: colors.gold, paddingTop: 16 },
   title: { fontFamily: fonts.extrabold, fontSize: 24, color: colors.text, paddingTop: 4 },
   meta: { flexDirection: 'row', alignItems: 'center', gap: 14, paddingTop: 8 },
@@ -241,4 +245,4 @@ const s = StyleSheet.create({
   link: { fontFamily: fonts.bold, fontSize: 14, color: colors.gold },
   powered: { fontFamily: fonts.regular, fontSize: 12, color: colors.textCaption, textDecorationLine: 'underline' },
   retry: { alignSelf: 'flex-start' },
-});
+}));

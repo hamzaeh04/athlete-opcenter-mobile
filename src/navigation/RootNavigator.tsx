@@ -1,10 +1,10 @@
-import { useEffect, useRef } from 'react';
-import { DarkTheme, NavigationContainer, createNavigationContainerRef } from '@react-navigation/native';
+import { useEffect, useMemo, useRef } from 'react';
+import { DarkTheme, DefaultTheme, NavigationContainer, createNavigationContainerRef } from '@react-navigation/native';
 import { createNativeStackNavigator } from '@react-navigation/native-stack';
 import { createBottomTabNavigator } from '@react-navigation/bottom-tabs';
 
 import type { MainTabParamList, RootStackParamList } from './types';
-import { colors } from '../theme';
+import { useTheme } from '../theme';
 import { TabBar } from '../components/app';
 import LoginScreen from '../screens/auth/LoginScreen';
 import SignUpScreen from '../screens/auth/SignUpScreen';
@@ -52,11 +52,6 @@ import { useSession } from '../state/session';
 const Stack = createNativeStackNavigator<RootStackParamList>();
 const Tabs = createBottomTabNavigator<MainTabParamList>();
 
-const theme = {
-  ...DarkTheme,
-  colors: { ...DarkTheme.colors, background: colors.bg, card: colors.bg, primary: colors.gold, text: colors.text },
-};
-
 export const navigationRef = createNavigationContainerRef<RootStackParamList>();
 
 const AUTH_ROUTES: (keyof RootStackParamList)[] = ['Login', 'SignUp', 'ForgotPassword'];
@@ -99,6 +94,11 @@ function MainTabs() {
 }
 
 export default function RootNavigator({ initialRouteName }: { initialRouteName: keyof RootStackParamList }) {
+  const { colors, scheme } = useTheme();
+  const theme = useMemo(() => {
+    const base = scheme === 'dark' ? DarkTheme : DefaultTheme;
+    return { ...base, colors: { ...base.colors, background: colors.bg, card: colors.bg, primary: colors.gold, text: colors.text } };
+  }, [colors, scheme]);
   const { status, me } = useSession();
   // Subscription required and none active (the trial never started, or it ended): the paywall, until they subscribe.
   const locked =

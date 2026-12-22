@@ -8,7 +8,7 @@ import type { BottomTabScreenProps } from '@react-navigation/bottom-tabs';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 
 import type { MainTabParamList, RootStackParamList } from '../../navigation/types';
-import { colors, fonts, goldHorizontal, radii } from '../../theme';
+import { fonts, goldHorizontal, radii, makeStyles, useTheme, type Palette } from '../../theme';
 import { PrimaryButton } from '../../components/ui';
 import { Card, GlowCard } from '../../components/app';
 import { GOAL_LABEL, useOnboarding } from '../../state/onboarding';
@@ -30,6 +30,7 @@ const TABS: { id: Tab; label: string }[] = [
 const SLOT_ICON: Partial<Record<Slot, IconComponent>> = { breakfast: SunGold, lunch: ForkGold, pre: Bolt17, post: Bolt17, dinner: ForkGold, snack: ForkGold };
 
 export default function NutritionScreen({ navigation, route }: Props) {
+  const s = useStyles();
   const [tab, setTab] = useState<Tab>(route.params?.tab ?? 'guide');
   // A link to a specific tab (e.g. "View PR Board") switches to it, once per new link.
   const linkedTab = route.params?.tab;
@@ -69,6 +70,8 @@ export default function NutritionScreen({ navigation, route }: Props) {
 }
 
 function Guide({ onLogged, onOpen }: { onLogged: () => void; onOpen: (m: GuideMeal) => void }) {
+  const { colors } = useTheme();
+  const s = useStyles();
   const { state: profile } = useOnboarding();
   const { log, add, guide, targets, dayType } = useNutrition();
   const [expanded, setExpanded] = useState(false);
@@ -152,6 +155,7 @@ function Guide({ onLogged, onOpen }: { onLogged: () => void; onOpen: (m: GuideMe
 }
 
 function Target({ value, label, color }: { value: string; label: string; color: string }) {
+  const s = useStyles();
   return (
     <View style={{ flex: 1, alignItems: 'center' }}>
       <Text style={[s.targetValue, { color }]}>{value}</Text>
@@ -161,6 +165,7 @@ function Target({ value, label, color }: { value: string; label: string; color: 
 }
 
 function MealTile({ tint, image }: { tint: [string, string]; image?: string | null }) {
+  const s = useStyles();
   return (
     <View style={s.tile}>
       <Svg style={StyleSheet.absoluteFill} viewBox="0 0 84 84">
@@ -179,6 +184,8 @@ function MealTile({ tint, image }: { tint: [string, string]; image?: string | nu
 }
 
 function TodayLog({ onAdd }: { onAdd: () => void }) {
+  const { colors } = useTheme();
+  const s = useStyles();
   const { log, totals, targets, remove } = useNutrition();
   const slots = SLOTS.filter((sl) => sl.id !== 'snack' || log.some((l) => l.slot === 'snack'));
   const visible = slots.filter((sl) => log.some((l) => l.slot === sl.id));
@@ -257,6 +264,8 @@ function TodayLog({ onAdd }: { onAdd: () => void }) {
 }
 
 function MacroBar({ label, value, target, color }: { label: string; value: number; target: number; color: string }) {
+  const { colors } = useTheme();
+  const s = useStyles();
   return (
     <View style={{ flex: 1 }}>
       <Text style={s.macroLabel}>
@@ -269,16 +278,16 @@ function MacroBar({ label, value, target, color }: { label: string; value: numbe
   );
 }
 
-type Window = { title: string; color: string; line: string; note?: string };
+type Window = { title: string; color: keyof Palette; line: string; note?: string };
 const GAME_WINDOWS: Window[] = [
-  { title: 'Pre-game', color: colors.danger, line: 'Full balanced meal 3–4 hours before — lean protein, rice or pasta, vegetables.' },
-  { title: 'During', color: colors.practice, line: 'Hydration and quick carbs — water, sports drink, fruit chews.' },
-  { title: 'Post-game', color: '#34a853', line: 'Protein + carbs within an hour: chicken rice bowl, chocolate milk.' },
+  { title: 'Pre-game', color: 'danger', line: 'Full balanced meal 3–4 hours before — lean protein, rice or pasta, vegetables.' },
+  { title: 'During', color: 'practice', line: 'Hydration and quick carbs — water, sports drink, fruit chews.' },
+  { title: 'Post-game', color: 'skill', line: 'Protein + carbs within an hour: chicken rice bowl, chocolate milk.' },
 ];
 const WORKOUT_WINDOWS: Window[] = [
-  { title: 'Pre-workout', color: colors.gold, line: 'Light carbs + some protein 1–2 hours before: banana oat bowl, toast & honey.' },
-  { title: 'During', color: colors.practice, line: 'Hydration and quick carbs — water, sports drink, fruit chews.' },
-  { title: 'Post-workout', color: '#34a853', line: 'Protein + carbs for recovery: chicken rice bowl, chocolate milk.' },
+  { title: 'Pre-workout', color: 'gold', line: 'Light carbs + some protein 1–2 hours before: banana oat bowl, toast & honey.' },
+  { title: 'During', color: 'practice', line: 'Hydration and quick carbs — water, sports drink, fruit chews.' },
+  { title: 'Post-workout', color: 'skill', line: 'Protein + carbs for recovery: chicken rice bowl, chocolate milk.' },
 ];
 
 const toMinutes = (t: string) => {
@@ -288,6 +297,8 @@ const toMinutes = (t: string) => {
 
 /** Windows around today's game, or else today's first practice / skill session, from the athlete's calendar. */
 function Timing() {
+  const { colors } = useTheme();
+  const s = useStyles();
   const { events } = useCalendar();
   const { today } = useTraining();
   const { dayType } = useNutrition();
@@ -328,16 +339,16 @@ function Timing() {
         );
         return (
           <View key={w.title} style={s.windowRow}>
-            {next ? <LinearGradient colors={[w.color, next]} style={s.rail} /> : null}
+            {next ? <LinearGradient colors={[colors[w.color], colors[next]]} style={s.rail} /> : null}
             <View
               style={[
                 s.node,
-                { borderColor: w.color },
-                on && { backgroundColor: colors.gold, shadowColor: colors.gold, shadowOpacity: 0.5, shadowRadius: 5, shadowOffset: { width: 0, height: 0 } },
+                { borderColor: colors[w.color] },
+                on && { backgroundColor: colors.goldFill, shadowColor: colors.goldFill, shadowOpacity: 0.5, shadowRadius: 5, shadowOffset: { width: 0, height: 0 } },
               ]}
             />
             {on ? (
-              <LinearGradient colors={['#1f1a08', colors.surface]} start={{ x: 0.3, y: 0 }} end={{ x: 0.7, y: 1 }} style={[s.window, { borderColor: colors.gold }]}>
+              <LinearGradient colors={[colors.glowStart, colors.surface]} start={{ x: 0.3, y: 0 }} end={{ x: 0.7, y: 1 }} style={[s.window, { borderColor: colors.gold }]}>
                 {card}
               </LinearGradient>
             ) : (
@@ -351,7 +362,7 @@ function Timing() {
 }
 
 
-const s = StyleSheet.create({
+const useStyles = makeStyles((colors) => ({
   screen: { flex: 1, backgroundColor: colors.bg },
   header: { height: 60, alignItems: 'center', justifyContent: 'center', borderBottomWidth: 1, borderBottomColor: colors.divider },
   headerTitle: { fontFamily: fonts.bold, fontSize: 17, color: colors.text },
@@ -372,7 +383,7 @@ const s = StyleSheet.create({
   targetValue: { fontFamily: fonts.black, fontSize: 20 },
   targetLabel: { fontFamily: fonts.regular, fontSize: 12, color: colors.textCaption, paddingTop: 2 },
   meal: { flexDirection: 'row', gap: 14, padding: 12, marginBottom: 10 },
-  tile: { width: 84, height: 84, borderRadius: 16, overflow: 'hidden', borderWidth: 1, borderColor: 'rgba(255,255,255,0.06)', alignItems: 'center', justifyContent: 'center' },
+  tile: { width: 84, height: 84, borderRadius: 16, overflow: 'hidden', borderWidth: 1, borderColor: colors.hairline, alignItems: 'center', justifyContent: 'center' },
   recipeLink: { fontFamily: fonts.bold, fontSize: 12, color: colors.gold, paddingTop: 6 },
   credit: { fontFamily: fonts.regular, fontSize: 11, color: colors.textFaint, paddingTop: 2 },
   mealSlot: { fontFamily: fonts.extrabold, fontSize: 10, letterSpacing: 1.8, textTransform: 'uppercase', color: colors.gold },
@@ -400,10 +411,10 @@ const s = StyleSheet.create({
   totalsTitle: { fontFamily: fonts.extrabold, fontSize: 16, color: colors.gold },
   totalsValue: { fontFamily: fonts.black, fontSize: 18, color: colors.gold },
   totalsOf: { fontFamily: fonts.regular, fontSize: 14, color: colors.textMuted },
-  kcalTrack: { marginTop: 10, height: 10, borderRadius: 5, backgroundColor: 'rgba(255,255,255,0.08)', overflow: 'hidden' },
+  kcalTrack: { marginTop: 10, height: 10, borderRadius: 5, backgroundColor: colors.track, overflow: 'hidden' },
   macroRow: { flexDirection: 'row', gap: 12, paddingTop: 14 },
   macroLabel: { fontFamily: fonts.regular, fontSize: 12, color: colors.textCaption },
-  macroTrack: { marginTop: 6, height: 6, borderRadius: 3, backgroundColor: '#23232b', overflow: 'hidden' },
+  macroTrack: { marginTop: 6, height: 6, borderRadius: 3, backgroundColor: colors.trackSolid, overflow: 'hidden' },
   slotCard: { paddingHorizontal: 16, paddingTop: 12, paddingBottom: 4, marginBottom: 10 },
   slotHead: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   slotTitle: { fontFamily: fonts.extrabold, fontSize: 16, color: colors.text },
@@ -443,4 +454,4 @@ const s = StyleSheet.create({
   windowTitle: { fontFamily: fonts.extrabold, fontSize: 17, color: colors.text },
   windowLine: { fontFamily: fonts.regular, fontSize: 13, color: colors.textWarm, paddingTop: 6 },
   windowNote: { fontFamily: fonts.regular, fontSize: 12, color: colors.textHint, paddingTop: 4 },
-});
+}));

@@ -1,10 +1,10 @@
 import { useState } from 'react';
-import { ActivityIndicator, Pressable, StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, Pressable, Text, View } from 'react-native';
 import { EmailAuthProvider, GoogleAuthProvider, OAuthProvider, reauthenticateWithCredential } from 'firebase/auth';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 
 import type { RootStackParamList } from '../../navigation/types';
-import { colors, fonts } from '../../theme';
+import { fonts, makeStyles, useTheme } from '../../theme';
 import { OutlineButton, TextField } from '../../components/ui';
 import { AppScreen } from '../../components/app';
 import { auth } from '../../auth/firebase';
@@ -27,6 +27,8 @@ function signInMethod(): 'password' | 'apple.com' | 'google.com' {
 }
 
 export default function DeleteAccountScreen({ navigation }: Props) {
+  const { colors } = useTheme();
+  const s = useStyles();
   const { scheduleDeletion, state } = useAccount();
   const [password, setPassword] = useState('');
   const [busy, setBusy] = useState(false);
@@ -139,7 +141,7 @@ export default function DeleteAccountScreen({ navigation }: Props) {
   );
 }
 
-const s = StyleSheet.create({
+const useStyles = makeStyles((colors) => ({
   icon: { width: 56, height: 56, borderRadius: 16, backgroundColor: colors.dangerTint, alignItems: 'center', justifyContent: 'center', marginBottom: 14 },
   h1: { fontFamily: fonts.extrabold, fontSize: 30, lineHeight: 36, letterSpacing: -0.6, color: colors.text },
   lead: { fontFamily: fonts.regular, fontSize: 14, lineHeight: 21, color: colors.textMuted, paddingTop: 8, paddingBottom: 12 },
@@ -156,7 +158,7 @@ const s = StyleSheet.create({
   },
   warnHead: { flexDirection: 'row', alignItems: 'center', gap: 10 },
   warnTitle: { flex: 1, fontFamily: fonts.extrabold, fontSize: 14, color: colors.text },
-  warnBody: { fontFamily: fonts.regular, fontSize: 13, color: '#c8b8a8', paddingLeft: 28, paddingTop: 5 },
+  warnBody: { fontFamily: fonts.regular, fontSize: 13, color: colors.warningBody, paddingLeft: 28, paddingTop: 5 },
   warnLink: { fontFamily: fonts.bold, fontSize: 14, color: colors.gold, paddingLeft: 28, paddingTop: 8 },
   note: { fontFamily: fonts.regular, fontSize: 13, lineHeight: 19, color: colors.textMuted },
   error: { fontFamily: fonts.regular, fontSize: 13, lineHeight: 18, color: colors.dangerText, paddingTop: 10 },
@@ -172,4 +174,4 @@ const s = StyleSheet.create({
     shadowRadius: 12,
   },
   deleteText: { fontFamily: fonts.extrabold, fontSize: 16, letterSpacing: 0.2, color: '#ffffff' },
-});
+}));

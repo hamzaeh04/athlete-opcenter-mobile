@@ -1,10 +1,10 @@
 import { useState } from 'react';
-import { Alert, StyleSheet, Text, View } from 'react-native';
+import { Alert, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 
 import type { RootStackParamList } from '../../navigation/types';
-import { colors, fonts } from '../../theme';
+import { fonts, makeStyles, useTheme } from '../../theme';
 import { OutlineButton } from '../../components/ui';
 import { Footer, GlowCard, GoldButton } from '../../components/app';
 import { longDate, useAccount } from '../../state/account';
@@ -14,6 +14,8 @@ import { ClockRedLg, RefreshGold } from '../../assets/icons';
 type Props = NativeStackScreenProps<RootStackParamList, 'DeletionScheduled'>;
 
 export default function DeletionScheduledScreen({ navigation }: Props) {
+  const { colors } = useTheme();
+  const s = useStyles();
   const { state, restore } = useAccount();
   const { signOut } = useSession();
   const [busy, setBusy] = useState(false);
@@ -65,7 +67,7 @@ export default function DeletionScheduledScreen({ navigation }: Props) {
   );
 }
 
-const s = StyleSheet.create({
+const useStyles = makeStyles((colors) => ({
   screen: { flex: 1, backgroundColor: colors.bg },
   body: { flex: 1, alignItems: 'center', paddingTop: 96, paddingHorizontal: 24 },
   icon: {
@@ -84,4 +86,4 @@ const s = StyleSheet.create({
   restoreHead: { flexDirection: 'row', alignItems: 'center', gap: 10 },
   restoreTitle: { fontFamily: fonts.extrabold, fontSize: 17, color: colors.gold },
   restoreBody: { fontFamily: fonts.regular, fontSize: 13, color: colors.textWarm, paddingLeft: 28, paddingTop: 6 },
-});
+}));

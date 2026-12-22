@@ -1,11 +1,11 @@
 import { useState } from 'react';
-import { ActivityIndicator, KeyboardAvoidingView, Linking, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import { ActivityIndicator, KeyboardAvoidingView, Linking, Pressable, ScrollView, Text, TextInput, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 
 import type { RootStackParamList } from '../../navigation/types';
 import type { FoodDetail, FoodResult } from '../../api/nutritionTypes';
-import { colors, fonts, radii } from '../../theme';
+import { fonts, radii, makeStyles, useTheme } from '../../theme';
 import { SlideUp } from '../../components/SlideUp';
 import { OutlineButton, PrimaryButton } from '../../components/ui';
 import { IconSquare } from '../../components/app';
@@ -28,6 +28,8 @@ function defaultSlot(): Slot {
 }
 
 export default function AddFoodSheet({ navigation }: Props) {
+  const { colors } = useTheme();
+  const s = useStyles();
   const insets = useSafeAreaInsets();
   const { add, recipes } = useNutrition();
   const [slot, setSlot] = useState<Slot>(defaultSlot);
@@ -270,6 +272,7 @@ export default function AddFoodSheet({ navigation }: Props) {
 
 /** Spoonacular's terms ask apps to show where the data comes from. */
 function Credit() {
+  const s = useStyles();
   return (
     <Pressable onPress={() => Linking.openURL('https://spoonacular.com/food-api')} hitSlop={6} style={{ paddingTop: 10 }} accessibilityRole="link">
       <Text style={s.credit}>Food data powered by Spoonacular</Text>
@@ -277,7 +280,7 @@ function Credit() {
   );
 }
 
-const s = StyleSheet.create({
+const useStyles = makeStyles((colors) => ({
   root: { flex: 1, justifyContent: 'flex-end' },
   backdrop: { position: 'absolute', inset: 0, backgroundColor: 'rgba(0,0,0,0.62)' },
   sheet: {
@@ -342,4 +345,4 @@ const s = StyleSheet.create({
     fontSize: 16,
     color: colors.text,
   },
-});
+}));

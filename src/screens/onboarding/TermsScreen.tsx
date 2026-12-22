@@ -1,12 +1,12 @@
-import { Linking, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Linking, Pressable, ScrollView, Text, View } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import { useStepBack } from './useStepBack';
 
 import type { RootStackParamList } from '../../navigation/types';
-import { colors, fonts, radii } from '../../theme';
+import { fonts, radii, makeStyles, useTheme } from '../../theme';
 import { FormError, PrimaryButton } from '../../components/ui';
-import { GoldCheck, StepScreen, StepTitle, onboardingStyles } from '../../components/onboarding';
+import { GoldCheck, StepScreen, StepTitle, useOnboardingStyles } from '../../components/onboarding';
 import { useOnboarding } from '../../state/onboarding';
 import { useSession } from '../../state/session';
 import { useSubmit } from '../../state/useSubmit';
@@ -35,6 +35,9 @@ const SECTIONS = [
 ];
 
 export default function TermsScreen({ navigation }: Props) {
+  const { colors, scheme } = useTheme();
+  const onboardingStyles = useOnboardingStyles();
+  const s = useStyles();
   const back = useStepBack('Terms');
   const { state, update } = useOnboarding();
   const canContinue = state.acceptedTerms && state.acceptedPrivacy;
@@ -65,7 +68,7 @@ export default function TermsScreen({ navigation }: Props) {
         <View style={s.summaryHead}>
           <Text style={onboardingStyles.eyebrow}>Terms summary</Text>
         </View>
-        <ScrollView nestedScrollEnabled indicatorStyle="white" style={{ marginTop: 14 }} contentContainerStyle={{ paddingRight: 18 }}>
+        <ScrollView nestedScrollEnabled indicatorStyle={scheme === 'dark' ? 'white' : 'black'} style={{ marginTop: 14 }} contentContainerStyle={{ paddingRight: 18 }}>
           {SECTIONS.map((sec, i) => (
             <View key={sec.title} style={{ paddingTop: i ? 14 : 0, paddingBottom: i === SECTIONS.length - 1 ? 14 : 0 }}>
               <Text style={s.secTitle}>{sec.title}</Text>
@@ -73,7 +76,7 @@ export default function TermsScreen({ navigation }: Props) {
             </View>
           ))}
         </ScrollView>
-        <LinearGradient colors={['rgba(20,20,24,0)', colors.surface]} style={s.fade} pointerEvents="none" />
+        <LinearGradient colors={[colors.surfaceClear, colors.surface]} style={s.fade} pointerEvents="none" />
       </View>
 
       <View style={s.links}>
@@ -95,6 +98,7 @@ export default function TermsScreen({ navigation }: Props) {
 }
 
 function LinkRow({ label, url }: { label: string; url: string }) {
+  const s = useStyles();
   return (
     <Pressable onPress={() => Linking.openURL(url)} style={s.linkRow} accessibilityRole="link">
       <Text style={s.linkText}>{label}</Text>
@@ -104,6 +108,7 @@ function LinkRow({ label, url }: { label: string; url: string }) {
 }
 
 function AgreeRow({ checked, onPress, label }: { checked: boolean; onPress: () => void; label: string }) {
+  const s = useStyles();
   return (
     <Pressable onPress={onPress} style={s.agreeRow} accessibilityRole="checkbox" accessibilityState={{ checked }}>
       <GoldCheck checked={checked} />
@@ -112,7 +117,7 @@ function AgreeRow({ checked, onPress, label }: { checked: boolean; onPress: () =
   );
 }
 
-const s = StyleSheet.create({
+const useStyles = makeStyles((colors) => ({
   summary: {
     height: 282,
     backgroundColor: colors.surface,
@@ -144,4 +149,4 @@ const s = StyleSheet.create({
   agreeRow: { height: 54, flexDirection: 'row', alignItems: 'center', gap: 14 },
   agreeText: { fontFamily: fonts.regular, fontSize: 15, color: colors.text },
   rule: { height: 1, backgroundColor: colors.divider },
-});
+}));

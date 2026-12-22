@@ -1,10 +1,10 @@
 import { useEffect } from 'react';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { Pressable, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 
 import type { RootStackParamList } from '../../navigation/types';
-import { colors, fonts } from '../../theme';
+import { fonts, makeStyles } from '../../theme';
 import { SlideUp } from '../../components/SlideUp';
 import { IconSquare } from '../../components/app';
 import { useAccount } from '../../state/account';
@@ -17,6 +17,7 @@ const PEEK = 3;
 
 /** The bell: the latest reminders, with "See all" for the full list. */
 export default function InboxPeekSheet({ navigation }: Props) {
+  const s = useStyles();
   const insets = useSafeAreaInsets();
   const { inbox, unread, refreshInbox, markRead } = useAccount();
   const items = inbox.slice(0, PEEK);
@@ -60,7 +61,7 @@ export default function InboxPeekSheet({ navigation }: Props) {
   );
 }
 
-const s = StyleSheet.create({
+const useStyles = makeStyles((colors) => ({
   sheet: { marginTop: 'auto', backgroundColor: colors.sheet, borderTopLeftRadius: 24, borderTopRightRadius: 24, borderTopWidth: 1, borderColor: colors.divider, paddingHorizontal: 20 },
   grabber: { alignSelf: 'center', width: 40, height: 4, borderRadius: 2, backgroundColor: colors.border, marginTop: 10, marginBottom: 6 },
   head: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingVertical: 10 },
@@ -69,4 +70,4 @@ const s = StyleSheet.create({
   empty: { fontFamily: fonts.regular, fontSize: 14, lineHeight: 20, color: colors.textMuted, paddingVertical: 18 },
   seeAll: { marginTop: 8, height: 44, borderRadius: 12, borderWidth: 1, borderColor: colors.gold, alignItems: 'center', justifyContent: 'center' },
   seeAllText: { fontFamily: fonts.extrabold, fontSize: 14, letterSpacing: 0.2, color: colors.gold },
-});
+}));

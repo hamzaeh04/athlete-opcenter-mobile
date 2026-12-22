@@ -5,16 +5,16 @@ import type { ApiEvent, ApiEventInput, ApiReminder } from '../api/m3Types';
 import { useSyncedList } from '../sync/syncedList';
 import { useSession } from './session';
 
-import { colors } from '../theme';
+import type { Palette } from '../theme';
 import type { SportId } from './onboarding';
 
 export type EventType = 'game' | 'practice' | 'tournament' | 'skill';
 
-export const EVENT_TYPES: Record<EventType, { label: string; color: string }> = {
-  game: { label: 'Game', color: colors.danger },
-  practice: { label: 'Practice', color: colors.practice },
-  tournament: { label: 'Tournament', color: colors.warning },
-  skill: { label: 'Skill Work', color: '#34a853' },
+export const EVENT_TYPES: Record<EventType, { label: string; color: keyof Palette }> = {
+  game: { label: 'Game', color: 'danger' },
+  practice: { label: 'Practice', color: 'practice' },
+  tournament: { label: 'Tournament', color: 'warning' },
+  skill: { label: 'Skill Work', color: 'skill' },
 };
 
 export const REMINDERS = ['None', '15 min before', '30 min before', '1 hour before', '1 day before'] as const;

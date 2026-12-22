@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react';
-import { Pressable, RefreshControl, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Pressable, RefreshControl, ScrollView, Text, View } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import type { CompositeScreenProps } from '@react-navigation/native';
@@ -7,7 +7,7 @@ import type { BottomTabScreenProps } from '@react-navigation/bottom-tabs';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 
 import type { MainTabParamList, RootStackParamList } from '../../navigation/types';
-import { colors, fonts, goldDiagonal, radii } from '../../theme';
+import { fonts, goldDiagonal, radii, makeStyles, useTheme } from '../../theme';
 import { OutlineButton } from '../../components/ui';
 import { CalendarEvent, dateKey, EVENT_TYPES, sortByStart, useCalendar } from '../../state/calendar';
 import { ChevronLeft, ChevronRightMd, MonthNext, PlusGold, TargetGold } from '../../assets/icons';
@@ -17,6 +17,8 @@ type Props = CompositeScreenProps<BottomTabScreenProps<MainTabParamList, 'Calend
 const WEEKDAYS = ['S', 'M', 'T', 'W', 'T', 'F', 'S'];
 
 export default function CalendarScreen({ navigation }: Props) {
+  const { colors } = useTheme();
+  const s = useStyles();
   const { events, loading, pending, rejected, clearRejected, refresh } = useCalendar();
   const today = new Date();
   const [month, setMonth] = useState(() => new Date(today.getFullYear(), today.getMonth(), 1));
@@ -89,7 +91,7 @@ export default function CalendarScreen({ navigation }: Props) {
                 const list = byDay[key] ?? [];
                 const isSel = key === selected;
                 const dots = list.slice(0, 3).map((e, i) => (
-                  <View key={i} style={[s.dot, { backgroundColor: EVENT_TYPES[e.type].color }, isSel && s.dotOnGold]} />
+                  <View key={i} style={[s.dot, { backgroundColor: colors[EVENT_TYPES[e.type].color] }, isSel && s.dotOnGold]} />
                 ));
                 return isSel ? (
                   <LinearGradient key={di} {...goldDiagonal} style={[s.cell, s.cellSel]}>
@@ -110,7 +112,7 @@ export default function CalendarScreen({ navigation }: Props) {
         <View style={s.legend}>
           {Object.values(EVENT_TYPES).map((t) => (
             <View key={t.label} style={s.legendItem}>
-              <View style={[s.legendDot, { backgroundColor: t.color }]} />
+              <View style={[s.legendDot, { backgroundColor: colors[t.color] }]} />
               <Text style={s.legendText}>{t.label}</Text>
             </View>
           ))}
@@ -127,7 +129,7 @@ export default function CalendarScreen({ navigation }: Props) {
         {dayEvents.map((e) => (
           <Pressable
             key={e.id}
-            style={[s.event, { borderColor: EVENT_TYPES[e.type].color }]}
+            style={[s.event, { borderColor: colors[EVENT_TYPES[e.type].color] }]}
             // Every event is the athlete's to change, Skills sessions too.
             onPress={() => navigation.navigate('EventSheet', { id: e.id })}
           >
@@ -151,7 +153,7 @@ export default function CalendarScreen({ navigation }: Props) {
   );
 }
 
-const s = StyleSheet.create({
+const useStyles = makeStyles((colors) => ({
   screen: { flex: 1, backgroundColor: colors.bg },
   header: {
     height: 60,
@@ -183,9 +185,9 @@ const s = StyleSheet.create({
   cell: { flex: 1, height: 50, borderRadius: radii.md, alignItems: 'center', justifyContent: 'center', gap: 5 },
   cellIdle: { backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.chip },
   // drop-shadow(0 6px 9px rgba(212,160,23,0.3))
-  cellSel: { shadowColor: colors.gold, shadowOffset: { width: 0, height: 6 }, shadowOpacity: 0.3, shadowRadius: 9, elevation: 6 },
-  cellNum: { fontFamily: fonts.regular, fontSize: 15, color: '#e8e8e2' },
-  cellNumSel: { fontFamily: fonts.black, color: colors.bg },
+  cellSel: { shadowColor: colors.goldFill, shadowOffset: { width: 0, height: 6 }, shadowOpacity: 0.3, shadowRadius: 9, elevation: 6 },
+  cellNum: { fontFamily: fonts.regular, fontSize: 15, color: colors.textBright },
+  cellNumSel: { fontFamily: fonts.black, color: colors.onGold },
   dots: { flexDirection: 'row', gap: 3, height: 6 },
   dot: { width: 6, height: 6, borderRadius: 3 },
   dotOnGold: { borderWidth: 1, borderColor: colors.bg },
@@ -209,4 +211,4 @@ const s = StyleSheet.create({
   },
   eventTitle: { fontFamily: fonts.extrabold, fontSize: 16, color: colors.text },
   eventSub: { fontFamily: fonts.regular, fontSize: 13, color: colors.textCaption, paddingTop: 2 },
-});
+}));

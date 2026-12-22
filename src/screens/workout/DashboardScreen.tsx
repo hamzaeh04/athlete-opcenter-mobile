@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
-import { Alert, Pressable, RefreshControl, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Alert, Pressable, RefreshControl, ScrollView, Text, View } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useIsFocused, type CompositeScreenProps } from '@react-navigation/native';
@@ -7,7 +7,7 @@ import type { BottomTabScreenProps } from '@react-navigation/bottom-tabs';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 
 import type { MainTabParamList, RootStackParamList } from '../../navigation/types';
-import { colors, fonts, goldDiagonal, radii } from '../../theme';
+import { fonts, goldDiagonal, radii, makeStyles, useTheme } from '../../theme';
 import { Card, GlowCard, GoldButton, LinkText } from '../../components/app';
 import { AppMark } from '../../components/brand';
 import { SPORTS, SportId, useOnboarding } from '../../state/onboarding';
@@ -79,6 +79,8 @@ function greeting(d: Date) {
 }
 
 export default function DashboardScreen({ navigation }: Props) {
+  const { colors } = useTheme();
+  const s = useStyles();
   const { state: profile } = useOnboarding();
   const progress = useProgress();
   const session = useSession();
@@ -211,11 +213,11 @@ export default function DashboardScreen({ navigation }: Props) {
   const todays = allEvents.filter((e) => e.date === todayKey).sort(sortByStart);
   const nextGame = allEvents.filter((e) => e.type === 'game' && e.date > todayKey).sort((a, b) => a.date.localeCompare(b.date))[0];
   const EVENTS = [
-    ...todays.slice(0, 2).map((e) => ({ color: EVENT_TYPES[e.type].color, title: `${e.title} · ${e.start}`, when: undefined as string | undefined })),
+    ...todays.slice(0, 2).map((e) => ({ color: colors[EVENT_TYPES[e.type].color], title: `${e.title} · ${e.start}`, when: undefined as string | undefined })),
     ...(nextGame
       ? [
           {
-            color: EVENT_TYPES.game.color,
+            color: colors[EVENT_TYPES.game.color],
             title: `${nextGame.title} · `,
             when: `${parseKey(nextGame.date).toLocaleDateString('en-US', { weekday: 'short' })} ${nextGame.start}`,
           },
@@ -330,8 +332,8 @@ export default function DashboardScreen({ navigation }: Props) {
             {sports.map((id) => {
               const Icon = id === 'soccer' ? ChipSoccer : ChipBaseballActive;
               return id === activeSport ? (
-                <LinearGradient key={id} {...goldDiagonal} style={[s.chip, { borderColor: colors.gold }]}>
-                  <Icon width={16} height={16} tintColor={colors.bg} />
+                <LinearGradient key={id} {...goldDiagonal} style={[s.chip, { borderColor: colors.goldFill }]}>
+                  <Icon width={16} height={16} tintColor={colors.onGold} />
                   <Text style={[s.chipText, s.chipTextOn]}>{SPORTS[id].name}</Text>
                 </LinearGradient>
               ) : (
@@ -499,7 +501,7 @@ export default function DashboardScreen({ navigation }: Props) {
 
 const WEEKDAYS = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
 
-const s = StyleSheet.create({
+const useStyles = makeStyles((colors) => ({
   brand: { flexDirection: 'row', alignItems: 'center', gap: 14, paddingVertical: 6 },
   wordmark: { fontFamily: fonts.black, fontSize: 22, letterSpacing: -0.5, color: colors.text },
   tagline: { fontFamily: fonts.bold, fontSize: 10, letterSpacing: 2, color: colors.textMuted, paddingTop: 4 },
@@ -507,7 +509,7 @@ const s = StyleSheet.create({
   body: { paddingTop: 4, paddingHorizontal: 20, paddingBottom: 20, gap: 10 },
   section: { paddingHorizontal: 16, paddingVertical: 14 },
   pressed: { opacity: 0.7 },
-  unreadDot: { position: 'absolute', top: 8, right: 8, width: 9, height: 9, borderRadius: 5, backgroundColor: colors.gold, borderWidth: 1.5, borderColor: colors.bg },
+  unreadDot: { position: 'absolute', top: 8, right: 8, width: 9, height: 9, borderRadius: 5, backgroundColor: colors.goldFill, borderWidth: 1.5, borderColor: colors.bg },
   offline: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -549,12 +551,12 @@ const s = StyleSheet.create({
     justifyContent: 'center',
   },
   avatar: { width: 44, height: 44, borderRadius: 22, alignItems: 'center', justifyContent: 'center' },
-  avatarText: { fontFamily: fonts.black, fontSize: 17, color: colors.bg },
+  avatarText: { fontFamily: fonts.black, fontSize: 17, color: colors.onGold },
 
   chips: { flexDirection: 'row', gap: 8 },
   chip: { height: 38, flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: 16, borderRadius: 19, borderWidth: 1 },
   chipText: { fontFamily: fonts.semibold, fontSize: 14, color: colors.textSoft },
-  chipTextOn: { fontFamily: fonts.extrabold, color: colors.bg },
+  chipTextOn: { fontFamily: fonts.extrabold, color: colors.onGold },
 
   cardTitle: { fontFamily: fonts.extrabold, fontSize: 16, color: colors.text },
   calRow: { flexDirection: 'row', alignItems: 'center', gap: 14, paddingTop: 10 },
@@ -601,7 +603,7 @@ const s = StyleSheet.create({
     paddingHorizontal: 12,
     paddingVertical: 9,
     borderRadius: radii.md,
-    backgroundColor: 'rgba(10,10,15,0.55)',
+    backgroundColor: colors.overlayPanel,
     borderWidth: 1,
     borderColor: 'rgba(212,160,23,0.2)',
   },
@@ -627,4 +629,4 @@ const s = StyleSheet.create({
   mealName: { fontFamily: fonts.regular, fontSize: 12, lineHeight: 15, color: colors.text, paddingTop: 4 },
   mealWhen: { fontFamily: fonts.regular, fontSize: 10, color: colors.textDim, paddingTop: 3 },
 
-});
+}));

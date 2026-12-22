@@ -1,9 +1,9 @@
 import { useState } from 'react';
-import { Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
+import { Pressable, Text, TextInput, View } from 'react-native';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 
 import type { RootStackParamList } from '../../navigation/types';
-import { colors, fonts } from '../../theme';
+import { fonts, makeStyles, useTheme } from '../../theme';
 import { PrimaryButton } from '../../components/ui';
 import { AppScreen, Card, IconSquare } from '../../components/app';
 import { THREE_RM_LIFTS, useWorkout } from '../../state/workout';
@@ -15,6 +15,8 @@ type Props = NativeStackScreenProps<RootStackParamList, 'ThreeRMTest'>;
 const VIDEO_EXERCISE: Record<string, string> = { 'Trap Bar Deadlift': 's1' };
 
 export default function ThreeRMTestScreen({ navigation }: Props) {
+  const { colors } = useTheme();
+  const s = useStyles();
   const { state, recordMaxes } = useWorkout();
   const [values, setValues] = useState<Record<string, string>>({});
 
@@ -45,7 +47,7 @@ export default function ThreeRMTestScreen({ navigation }: Props) {
       <View style={s.warn}>
         <WarningOrange width={18} height={18} />
         <Text style={s.warnText}>
-          Warm up fully and use a spotter on pressing lifts. <Text style={{ color: '#9a8670' }}>[Client safety / warm-up copy]</Text>
+          Warm up fully and use a spotter on pressing lifts. <Text style={{ color: colors.warningNote }}>[Client safety / warm-up copy]</Text>
         </Text>
       </View>
 
@@ -96,7 +98,7 @@ export default function ThreeRMTestScreen({ navigation }: Props) {
   );
 }
 
-const s = StyleSheet.create({
+const useStyles = makeStyles((colors) => ({
   h1: { fontFamily: fonts.extrabold, fontSize: 30, lineHeight: 36, letterSpacing: -0.6, color: colors.text },
   lead: { fontFamily: fonts.regular, fontSize: 14, lineHeight: 22, color: colors.textMuted, paddingTop: 8, paddingBottom: 14 },
   warn: {
@@ -110,7 +112,7 @@ const s = StyleSheet.create({
     borderColor: 'rgba(240,140,46,0.35)',
     marginBottom: 14,
   },
-  warnText: { flex: 1, fontFamily: fonts.regular, fontSize: 13, lineHeight: 18, color: '#e8c9a8' },
+  warnText: { flex: 1, fontFamily: fonts.regular, fontSize: 13, lineHeight: 18, color: colors.warningText },
   card: { paddingHorizontal: 16, paddingVertical: 14, marginBottom: 12 },
   head: { flexDirection: 'row', alignItems: 'center', gap: 12 },
   lift: { fontFamily: fonts.extrabold, fontSize: 17, color: colors.text },
@@ -131,5 +133,5 @@ const s = StyleSheet.create({
   inputText: { flex: 1, height: '100%', fontFamily: fonts.regular, fontSize: 16, color: colors.text, padding: 0 },
   later: { alignItems: 'center', paddingTop: 12 },
   laterText: { fontFamily: fonts.bold, fontSize: 15, color: colors.textMuted },
-});
+}));
 

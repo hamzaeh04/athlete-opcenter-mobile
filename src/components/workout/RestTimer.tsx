@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { Pressable, Text, View } from 'react-native';
 
-import { colors, fonts, radii } from '../../theme';
+import { fonts, radii, makeStyles } from '../../theme';
 import { Timer } from '../../assets/icons';
 import { haptic } from '../../ux/feedback';
 
@@ -18,6 +18,7 @@ export function RestTimer({
   onDone: () => void;
   onAdjust: (seconds: number) => void;
 }) {
+  const s = useStyles();
   const [now, setNow] = useState(() => Date.now());
   const left = Math.max(0, Math.ceil((endsAt - now) / 1000));
   const finished = useRef(false);
@@ -58,7 +59,7 @@ export function RestTimer({
   );
 }
 
-const s = StyleSheet.create({
+const useStyles = makeStyles((colors) => ({
   wrap: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -78,4 +79,4 @@ const s = StyleSheet.create({
   adjustText: { fontFamily: fonts.bold, fontSize: 12, color: colors.textSoft, fontVariant: ['tabular-nums'] },
   time: { minWidth: 44, textAlign: 'center', fontFamily: fonts.extrabold, fontSize: 18, color: colors.gold, fontVariant: ['tabular-nums'] },
   skip: { fontFamily: fonts.bold, fontSize: 14, color: colors.textMuted },
-});
+}));

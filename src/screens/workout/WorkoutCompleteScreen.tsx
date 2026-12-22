@@ -5,7 +5,7 @@ import Svg, { Defs, RadialGradient, Rect, Stop } from 'react-native-svg';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 
 import type { RootStackParamList } from '../../navigation/types';
-import { colors, fonts, goldDiagonal } from '../../theme';
+import { fonts, goldDiagonal, makeStyles, useTheme } from '../../theme';
 import { OutlineButton, PrimaryButton } from '../../components/ui';
 import { Card, Footer, GlowCard, LinkText } from '../../components/app';
 import { IconTile } from '../../components/onboarding';
@@ -17,6 +17,8 @@ import { CheckLg, GaugeGold, TrophyWhite, TrophyXs } from '../../assets/icons';
 type Props = NativeStackScreenProps<RootStackParamList, 'WorkoutComplete'>;
 
 export default function WorkoutCompleteScreen({ navigation, route }: Props) {
+  const { colors } = useTheme();
+  const s = useStyles();
   const { minutes, sets, volume, prs, title, unlocked, planTitle: finishedTitle, redo = [], counted = true } = route.params;
   const pr = prs[0];
   const training = useTraining();
@@ -32,7 +34,7 @@ export default function WorkoutCompleteScreen({ navigation, route }: Props) {
         <Svg style={StyleSheet.absoluteFill} viewBox="0 0 390 626" preserveAspectRatio="none">
           <Defs>
             <RadialGradient id="glow" cx="195" cy="313" rx="360" ry="260" gradientUnits="userSpaceOnUse">
-              <Stop offset="0" stopColor="#1e1909" />
+              <Stop offset="0" stopColor={colors.completeGlow} />
               <Stop offset="0.75" stopColor={colors.bg} />
             </RadialGradient>
           </Defs>
@@ -131,6 +133,7 @@ export default function WorkoutCompleteScreen({ navigation, route }: Props) {
 }
 
 function Stat({ value, label }: { value: string; label: string }) {
+  const s = useStyles();
   return (
     <Card style={s.stat}>
       <Text style={s.statValue} numberOfLines={1} adjustsFontSizeToFit>
@@ -141,7 +144,7 @@ function Stat({ value, label }: { value: string; label: string }) {
   );
 }
 
-const s = StyleSheet.create({
+const useStyles = makeStyles((colors) => ({
   redo: { padding: 16, marginTop: 12, gap: 6 },
   redoText: { fontFamily: fonts.regular, fontSize: 14, lineHeight: 20, color: colors.textMuted },
   redoLift: { fontFamily: fonts.bold, color: colors.text },
@@ -153,7 +156,7 @@ const s = StyleSheet.create({
     padding: 10,
     borderRadius: 66,
     backgroundColor: 'rgba(212,160,23,0.08)',
-    shadowColor: colors.gold,
+    shadowColor: colors.goldFill,
     shadowOffset: { width: 0, height: 16 },
     shadowOpacity: 0.25,
     shadowRadius: 40,
@@ -188,4 +191,4 @@ const s = StyleSheet.create({
   metrics: { marginTop: 12, flexDirection: 'row', alignItems: 'flex-start', gap: 14, padding: 16 },
   metricsTitle: { fontFamily: fonts.extrabold, fontSize: 16, color: colors.text },
   metricsBody: { fontFamily: fonts.regular, fontSize: 13, lineHeight: 18, color: colors.textCaption, paddingTop: 4, paddingBottom: 8 },
-});
+}));

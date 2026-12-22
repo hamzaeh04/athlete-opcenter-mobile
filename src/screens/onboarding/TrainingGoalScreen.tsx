@@ -1,9 +1,9 @@
-import { StyleSheet, Text, View } from 'react-native';
+import { Text, View } from 'react-native';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import { useStepBack } from './useStepBack';
 
 import type { RootStackParamList } from '../../navigation/types';
-import { colors, fonts } from '../../theme';
+import { fonts, makeStyles, useTheme } from '../../theme';
 import { FormError, PrimaryButton } from '../../components/ui';
 import { IconTile, Radio, SelectCard, StepScreen, StepTitle } from '../../components/onboarding';
 import { Goal, GOAL_LABEL, useOnboarding } from '../../state/onboarding';
@@ -24,6 +24,8 @@ const GOALS: { id: Goal; icon: IconComponent; blurb: string }[] = [
 ];
 
 export default function TrainingGoalScreen({ navigation }: Props) {
+  const { colors } = useTheme();
+  const s = useStyles();
   const back = useStepBack('TrainingGoal');
   const { state, update } = useOnboarding();
   const session = useSession();
@@ -70,11 +72,11 @@ export default function TrainingGoalScreen({ navigation }: Props) {
   );
 }
 
-const s = StyleSheet.create({
+const useStyles = makeStyles((colors) => ({
   grid: { flexDirection: 'row', flexWrap: 'wrap', gap: 12 },
   // Two per row; the fifth card spans the row.
   card: { width: '48.2%', flexGrow: 1, flexBasis: '45%', height: 196, padding: 16 },
   title: { fontFamily: fonts.extrabold, fontSize: 18, lineHeight: 22, color: colors.text },
   blurb: { fontFamily: fonts.regular, fontSize: 12, lineHeight: 16, color: colors.textHint, paddingTop: 6 },
   radio: { position: 'absolute', top: 14, right: 14 },
-});
+}));

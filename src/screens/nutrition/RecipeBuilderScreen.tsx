@@ -1,10 +1,10 @@
 import { useState } from 'react';
-import { ActivityIndicator, Alert, Linking, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
+import { ActivityIndicator, Alert, Linking, Pressable, Text, TextInput, View } from 'react-native';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 
 import type { RootStackParamList } from '../../navigation/types';
 import type { FoodDetail, FoodResult, Macros } from '../../api/nutritionTypes';
-import { colors, fonts, radii } from '../../theme';
+import { fonts, radii, makeStyles, useTheme } from '../../theme';
 import { FormError, PrimaryButton } from '../../components/ui';
 import { AppScreen, Card } from '../../components/app';
 import { FieldLabel, InputField } from '../../components/fields';
@@ -30,6 +30,8 @@ type Row = {
 const MAX_SERVINGS = 20;
 
 export default function RecipeBuilderScreen({ navigation, route }: Props) {
+  const { colors } = useTheme();
+  const s = useStyles();
   const { recipes, saveRecipe, removeRecipe } = useNutrition();
   const editing = route.params?.recipeId ? recipes.find((r) => r.id === route.params?.recipeId) : undefined;
 
@@ -208,6 +210,7 @@ export default function RecipeBuilderScreen({ navigation, route }: Props) {
 }
 
 function StepButton({ label, onPress, disabled, a11y }: { label: string; onPress: () => void; disabled: boolean; a11y: string }) {
+  const s = useStyles();
   return (
     <Pressable onPress={onPress} disabled={disabled} style={[s.stepBtn, disabled && { opacity: 0.35 }]} accessibilityRole="button" accessibilityLabel={a11y} hitSlop={6}>
       <Text style={s.stepBtnText}>{label}</Text>
@@ -215,7 +218,7 @@ function StepButton({ label, onPress, disabled, a11y }: { label: string; onPress
   );
 }
 
-const s = StyleSheet.create({
+const useStyles = makeStyles((colors) => ({
   stepperRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingTop: 6 },
   stepBtn: { width: 44, height: 44, borderRadius: 22, borderWidth: 1, borderColor: colors.gold, alignItems: 'center', justifyContent: 'center' },
   stepBtnText: { fontFamily: fonts.bold, fontSize: 22, color: colors.gold, lineHeight: 26 },
@@ -269,4 +272,4 @@ const s = StyleSheet.create({
   totalMacros: { fontFamily: fonts.regular, fontSize: 14, color: colors.textMuted },
   totalSub: { fontFamily: fonts.regular, fontSize: 13, color: colors.textCaption },
   source: { fontFamily: fonts.regular, fontSize: 11, color: colors.textFaint, paddingTop: 6, textDecorationLine: 'underline' },
-});
+}));

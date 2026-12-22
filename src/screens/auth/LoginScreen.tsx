@@ -1,10 +1,10 @@
 import { useEffect, useState } from 'react';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { Pressable, Text, View } from 'react-native';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 
 import type { RootStackParamList } from '../../navigation/types';
-import { colors, fonts } from '../../theme';
-import { Checkbox, FormError, OrDivider, OutlineButton, PrimaryButton, Screen, Spacer, TextField, styles as ui } from '../../components/ui';
+import { fonts, makeStyles, useTheme } from '../../theme';
+import { Checkbox, FormError, OrDivider, OutlineButton, PrimaryButton, Screen, Spacer, TextField, useUiStyles } from '../../components/ui';
 import { errorMessage, useSession } from '../../state/session';
 import { isAppleSignInAvailable } from '../../auth/social';
 import { EMAIL_ERROR, isEmail } from './email';
@@ -14,6 +14,9 @@ import { AppMark } from '../../components/brand';
 type Props = NativeStackScreenProps<RootStackParamList, 'Login'>;
 
 export default function LoginScreen({ navigation }: Props) {
+  const { colors } = useTheme();
+  const ui = useUiStyles();
+  const s = useStyles();
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
@@ -139,11 +142,11 @@ export default function LoginScreen({ navigation }: Props) {
   );
 }
 
-const s = StyleSheet.create({
+const useStyles = makeStyles((colors) => ({
   hero: { alignItems: 'center', paddingTop: 36 },
   wordmark: { fontFamily: fonts.black, fontSize: 30, letterSpacing: -0.8, color: colors.text },
   tagline: { fontFamily: fonts.bold, fontSize: 12, letterSpacing: 3, color: colors.textMuted, paddingTop: 8 },
   row: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingBottom: 22 },
   footer: { alignItems: 'center', paddingTop: 22 },
   footerText: { fontFamily: fonts.regular, fontSize: 15, color: colors.textMuted },
-});
+}));

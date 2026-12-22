@@ -6,7 +6,7 @@ import Svg, { Defs, RadialGradient, Rect, Stop } from 'react-native-svg';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 
 import type { RootStackParamList } from '../../navigation/types';
-import { colors, fonts, goldDiagonal, radii } from '../../theme';
+import { fonts, goldDiagonal, radii, makeStyles, useTheme } from '../../theme';
 import { PrimaryButton } from '../../components/ui';
 import { Footer, IconSquare } from '../../components/app';
 import { Radio } from '../../components/onboarding';
@@ -29,6 +29,8 @@ const FEATURES: { icon: IconComponent; text: string }[] = [
 ];
 
 export default function PaywallScreen({ navigation, route }: Props) {
+  const { colors } = useTheme();
+  const s = useStyles();
   const { offers, loadOffers, purchase, restorePurchases, state } = useAccount();
   const { signOut } = useSession();
   // The trial is over (or never started) and a subscription is required: no way past this screen but subscribing.
@@ -94,7 +96,7 @@ export default function PaywallScreen({ navigation, route }: Props) {
           <Svg style={StyleSheet.absoluteFill} viewBox="0 0 342 128" preserveAspectRatio="none">
             <Defs>
               <RadialGradient id="p" cx="171" cy="76.8" rx="260" ry="160" gradientUnits="userSpaceOnUse">
-                <Stop offset="0" stopColor="#2e250a" />
+                <Stop offset="0" stopColor={colors.paywallGlow} />
                 <Stop offset="0.7" stopColor={colors.surface} />
               </RadialGradient>
             </Defs>
@@ -103,7 +105,7 @@ export default function PaywallScreen({ navigation, route }: Props) {
           <PayTargetLeft width={140} height={140} style={{ position: 'absolute', left: -20, top: -20, opacity: 0.5 }} />
           <PayTargetRight width={170} height={170} style={{ position: 'absolute', left: 200, top: -4, opacity: 0.5 }} />
           <View style={s.markShadow}>
-            <LinearGradient colors={['#0f0f18', colors.bg]} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={s.mark}>
+            <LinearGradient colors={['#0f0f18', '#0a0a0f']} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={s.mark}>
               <LogoMarkSm width={84} height={84} style={StyleSheet.absoluteFill} />
               <Text style={[s.markText, { top: 9.09, fontFamily: fonts.black, fontSize: 9.1, letterSpacing: 1.4, opacity: 0.8 }]}>ATHLETE</Text>
               <Text style={[s.markText, { top: 28, fontFamily: fonts.black, fontSize: 25.2, lineHeight: 25.2 }]}>A</Text>
@@ -191,6 +193,8 @@ export default function PaywallScreen({ navigation, route }: Props) {
 }
 
 function PlanCard({ plan, offer, selected, onPress }: { plan: Plan; offer: PlanOffer | null; selected: boolean; onPress: () => void }) {
+  const { colors } = useTheme();
+  const s = useStyles();
   if (!offer) return null;
   return (
     <Pressable onPress={onPress} style={[s.plan, selected && { backgroundColor: colors.goldTint, borderColor: colors.gold }]}>
@@ -218,14 +222,14 @@ function PlanCard({ plan, offer, selected, onPress }: { plan: Plan; offer: PlanO
   );
 }
 
-const s = StyleSheet.create({
+const useStyles = makeStyles((colors) => ({
   screen: { flex: 1, backgroundColor: colors.bg },
   top: { flexDirection: 'row', justifyContent: 'flex-end', paddingTop: 4, paddingHorizontal: 16 },
   body: { paddingTop: 4, paddingHorizontal: 24, paddingBottom: 16 },
   hero: { height: 128, borderRadius: 22, borderWidth: 1, borderColor: 'rgba(212,160,23,0.3)', overflow: 'hidden', alignItems: 'center', justifyContent: 'center' },
-  markShadow: { borderRadius: 17, shadowColor: colors.gold, shadowOffset: { width: 0, height: 12 }, shadowOpacity: 0.18, shadowRadius: 36 },
+  markShadow: { borderRadius: 17, shadowColor: colors.goldFill, shadowOffset: { width: 0, height: 12 }, shadowOpacity: 0.18, shadowRadius: 36 },
   mark: { width: 84, height: 84, borderRadius: 17, borderWidth: 1, borderColor: colors.goldBorder, overflow: 'hidden' },
-  markText: { position: 'absolute', left: 0, width: 82, textAlign: 'center', color: colors.gold },
+  markText: { position: 'absolute', left: 0, width: 82, textAlign: 'center', color: colors.goldFill },
   pro: {
     position: 'absolute',
     right: 12,
@@ -258,11 +262,11 @@ const s = StyleSheet.create({
   planHead: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
   planName: { fontFamily: fonts.extrabold, fontSize: 17, color: colors.text },
   save: { height: 24, paddingHorizontal: 10, borderRadius: 12, justifyContent: 'center' },
-  saveText: { fontFamily: fonts.bold, fontSize: 11, letterSpacing: 0.3, color: colors.bg },
+  saveText: { fontFamily: fonts.bold, fontSize: 11, letterSpacing: 0.3, color: colors.onGold },
   planPrice: { fontFamily: fonts.black, fontSize: 20, color: colors.text, paddingTop: 4 },
   planPer: { fontFamily: fonts.semibold, fontSize: 14, color: colors.textWarm },
   planBilled: { fontFamily: fonts.regular, fontSize: 12, color: colors.textCaption, paddingTop: 2 },
   legal: { fontFamily: fonts.regular, fontSize: 11, lineHeight: 15, color: colors.textFaint, paddingTop: 10 },
   links: { flexDirection: 'row', justifyContent: 'center', gap: 22, paddingTop: 12 },
   linkText: { fontFamily: fonts.bold, fontSize: 13, color: colors.textMuted },
-});
+}));

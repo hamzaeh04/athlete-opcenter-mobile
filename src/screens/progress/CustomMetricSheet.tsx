@@ -1,10 +1,10 @@
 import { useState } from 'react';
-import { KeyboardAvoidingView, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { KeyboardAvoidingView, Pressable, ScrollView, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 
 import type { RootStackParamList } from '../../navigation/types';
-import { colors, fonts } from '../../theme';
+import { fonts, makeStyles } from '../../theme';
 import { SlideUp } from '../../components/SlideUp';
 import { FormError, OutlineButton, PrimaryButton } from '../../components/ui';
 import { IconSquare } from '../../components/app';
@@ -19,6 +19,7 @@ type Props = NativeStackScreenProps<RootStackParamList, 'CustomMetric'>;
 
 /** Adds one of the athlete's own sport metrics, or renames it (`id`). */
 export default function CustomMetricSheet({ navigation, route }: Props) {
+  const s = useStyles();
   const insets = useSafeAreaInsets();
   const { defs, saveMetric } = useProgress();
   const existing = defs.find((m) => m.custom && m.id === route.params?.id);
@@ -97,7 +98,7 @@ export default function CustomMetricSheet({ navigation, route }: Props) {
   );
 }
 
-const s = StyleSheet.create({
+const useStyles = makeStyles((colors) => ({
   root: { flex: 1, justifyContent: 'flex-end' },
   backdrop: { position: 'absolute', inset: 0, backgroundColor: 'rgba(0,0,0,0.62)' },
   sheet: {
@@ -115,4 +116,4 @@ const s = StyleSheet.create({
   title: { fontFamily: fonts.extrabold, fontSize: 26, color: colors.text },
   chips: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, paddingTop: 2 },
   note: { fontFamily: fonts.regular, fontSize: 13, color: colors.textCaption, paddingTop: 10 },
-});
+}));

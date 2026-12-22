@@ -1,11 +1,11 @@
 import { useState } from 'react';
-import { Alert, KeyboardAvoidingView, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Alert, KeyboardAvoidingView, Pressable, ScrollView, Text, View } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 
 import type { RootStackParamList } from '../../navigation/types';
-import { colors, fonts, goldDiagonal } from '../../theme';
+import { fonts, goldDiagonal, makeStyles, useTheme } from '../../theme';
 import { SlideUp } from '../../components/SlideUp';
 import { FormError, PrimaryButton } from '../../components/ui';
 import { IconSquare } from '../../components/app';
@@ -28,6 +28,8 @@ function timeOn(base: Date, label: string) {
 }
 
 export default function EventSheet({ navigation, route }: Props) {
+  const { colors } = useTheme();
+  const s = useStyles();
   const insets = useSafeAreaInsets();
   const { events, upsert, remove } = useCalendar();
   const { state: profile } = useOnboarding();
@@ -97,7 +99,8 @@ export default function EventSheet({ navigation, route }: Props) {
           <View style={s.wrap}>
             {(Object.keys(EVENT_TYPES) as EventType[]).map((t) => {
               const on = t === type;
-              const { color, label } = EVENT_TYPES[t];
+              const { label } = EVENT_TYPES[t];
+              const color = colors[EVENT_TYPES[t].color];
               return (
                 <Pressable
                   key={t}
@@ -105,7 +108,7 @@ export default function EventSheet({ navigation, route }: Props) {
                   style={[s.chip, on && { backgroundColor: `${color}29`, borderColor: color }]}
                 >
                   <View style={[s.typeDot, { backgroundColor: color }]} />
-                  <Text style={[s.chipText, on && { fontFamily: fonts.extrabold, color: t === 'game' ? '#ff8a8d' : colors.text }]}>{label}</Text>
+                  <Text style={[s.chipText, on && { fontFamily: fonts.extrabold, color: t === 'game' ? colors.dangerChip : colors.text }]}>{label}</Text>
                 </Pressable>
               );
             })}
@@ -122,12 +125,12 @@ export default function EventSheet({ navigation, route }: Props) {
               const Icon = SPORT_ICON[id];
               const inner = (
                 <>
-                  <Icon width={16} height={16} tintColor={on ? colors.bg : colors.textSoft} />
-                  <Text style={[s.chipText, on && { fontFamily: fonts.extrabold, color: colors.bg }]}>{SPORTS[id].name}</Text>
+                  <Icon width={16} height={16} tintColor={on ? colors.onGold : colors.textSoft} />
+                  <Text style={[s.chipText, on && { fontFamily: fonts.extrabold, color: colors.onGold }]}>{SPORTS[id].name}</Text>
                 </>
               );
               return on ? (
-                <LinearGradient key={id} {...goldDiagonal} style={[s.chip, { borderColor: colors.gold }]}>
+                <LinearGradient key={id} {...goldDiagonal} style={[s.chip, { borderColor: colors.goldFill }]}>
                   {inner}
                 </LinearGradient>
               ) : (
@@ -174,7 +177,7 @@ export default function EventSheet({ navigation, route }: Props) {
   );
 }
 
-const s = StyleSheet.create({
+const useStyles = makeStyles((colors) => ({
   root: { flex: 1, justifyContent: 'flex-end' },
   backdrop: { position: 'absolute', inset: 0, backgroundColor: 'rgba(0,0,0,0.62)' },
   sheet: {
@@ -208,4 +211,4 @@ const s = StyleSheet.create({
   planLinkText: { fontFamily: fonts.bold, fontSize: 14, color: colors.gold },
   delete: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6, paddingTop: 12 },
   deleteText: { fontFamily: fonts.bold, fontSize: 14, color: colors.dangerText },
-});
+}));

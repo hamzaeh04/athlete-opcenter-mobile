@@ -7,7 +7,7 @@ import type { BottomTabScreenProps } from '@react-navigation/bottom-tabs';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 
 import type { MainTabParamList, RootStackParamList } from '../../navigation/types';
-import { colors, fonts, goldDiagonal } from '../../theme';
+import { fonts, goldDiagonal, makeStyles, useTheme } from '../../theme';
 import { FormError, OutlineButton, PrimaryButton } from '../../components/ui';
 import { Card, GlowCard, LinkText } from '../../components/app';
 import { IconTile, Segmented } from '../../components/onboarding';
@@ -47,6 +47,8 @@ const shortDate = (date: string, year = false) =>
   parseKey(date).toLocaleDateString('en-US', { month: 'short', day: 'numeric', ...(year ? { year: 'numeric' } : {}) });
 
 export default function ProgressScreen({ navigation, route }: Props) {
+  const { colors } = useTheme();
+  const s = useStyles();
   const [tab, setTab] = useState<ProgressTab>(route.params?.tab ?? 'pr');
   const { overview, loading, error, refresh } = useProgress();
   const [refreshing, setRefreshing] = useState(false);
@@ -117,6 +119,8 @@ export default function ProgressScreen({ navigation, route }: Props) {
 }
 
 function PRBoard({ overview }: { overview: ProgressOverview }) {
+  const { colors } = useTheme();
+  const s = useStyles();
   const sport = overview.rankings.group.sport as SportId | null;
   const stars = overview.prs.filter((p) => p.star);
   const others = overview.prs.filter((p) => !p.star);
@@ -125,8 +129,8 @@ function PRBoard({ overview }: { overview: ProgressOverview }) {
     <>
       {sport ? (
         <View style={s.prTop}>
-          <LinearGradient {...goldDiagonal} style={[s.smallChip, { borderColor: colors.gold }]}>
-            <Text style={[s.smallChipText, { fontFamily: fonts.extrabold, color: colors.bg }]}>{SPORTS[sport]?.name ?? sport}</Text>
+          <LinearGradient {...goldDiagonal} style={[s.smallChip, { borderColor: colors.goldFill }]}>
+            <Text style={[s.smallChipText, { fontFamily: fonts.extrabold, color: colors.onGold }]}>{SPORTS[sport]?.name ?? sport}</Text>
           </LinearGradient>
           <Text style={s.caption}>Personal records</Text>
         </View>
@@ -163,6 +167,7 @@ function PRBoard({ overview }: { overview: ProgressOverview }) {
 }
 
 function PRCard({ pr }: { pr: PersonalRecord }) {
+  const s = useStyles();
   const tested = pr.threeRm;
   const value = tested?.weight ?? pr.weight;
   const meta = [
@@ -190,6 +195,8 @@ function PRCard({ pr }: { pr: PersonalRecord }) {
 }
 
 function Metrics({ overview, onLog, onAdd }: { overview: ProgressOverview | null; onLog: (metric?: string) => void; onAdd: () => void }) {
+  const { colors } = useTheme();
+  const s = useStyles();
   const { entries, defs, metricError, clearMetricError, metricsPending } = useProgress();
   const recent = overview?.history.recent ?? [];
   const insight = insightFrom(entries, defs, (since) => recent.filter((r) => r.date >= since).length);
@@ -267,6 +274,7 @@ function Metrics({ overview, onLog, onAdd }: { overview: ProgressOverview | null
 }
 
 function Stats({ overview }: { overview: ProgressOverview }) {
+  const s = useStyles();
   const [range, setRange] = useState<'week' | 'month' | 'all'>('month');
   const data: RangeStats = overview.stats[range];
   const label = { week: 'THIS WEEK', month: 'THIS MONTH', all: 'ALL TIME' }[range];
@@ -330,6 +338,7 @@ function Stats({ overview }: { overview: ProgressOverview }) {
 }
 
 function StatTile({ icon, value, label }: { icon: React.ReactNode; value: string; label: string }) {
+  const s = useStyles();
   return (
     <Card style={{ flex: 1, padding: 16, alignItems: 'center' }}>
       {icon}
@@ -353,6 +362,8 @@ function trendFrom(monthly: (number | null)[], months: string[]) {
 }
 
 function History({ overview }: { overview: ProgressOverview }) {
+  const { colors } = useTheme();
+  const s = useStyles();
   const weekly = overview.history.weekly;
   const lifts = overview.prs.filter((p) => p.monthly.some((v) => v != null)).slice(0, 3);
   const [liftKey, setLiftKey] = useState<string | null>(null);
@@ -393,8 +404,8 @@ function History({ overview }: { overview: ProgressOverview }) {
             <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6, paddingTop: 10 }}>
               {lifts.map((l) =>
                 l.key === lift.key ? (
-                  <LinearGradient key={l.key} {...goldDiagonal} style={[s.miniChip, { borderColor: colors.gold }]}>
-                    <Text style={[s.smallChipText, { fontFamily: fonts.extrabold, color: colors.bg }]} numberOfLines={1}>
+                  <LinearGradient key={l.key} {...goldDiagonal} style={[s.miniChip, { borderColor: colors.goldFill }]}>
+                    <Text style={[s.smallChipText, { fontFamily: fonts.extrabold, color: colors.onGold }]} numberOfLines={1}>
                       {l.name}
                     </Text>
                   </LinearGradient>
@@ -456,7 +467,7 @@ function History({ overview }: { overview: ProgressOverview }) {
   );
 }
 
-const s = StyleSheet.create({
+const useStyles = makeStyles((colors) => ({
   screen: { flex: 1, backgroundColor: colors.bg },
   header: { height: 60, alignItems: 'center', justifyContent: 'center', borderBottomWidth: 1, borderBottomColor: colors.divider },
   headerTitle: { fontFamily: fonts.bold, fontSize: 17, color: colors.text },
@@ -510,4 +521,4 @@ const s = StyleSheet.create({
   session: { height: 42, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
   sessionText: { fontFamily: fonts.regular, fontSize: 14, color: colors.textMuted },
   sessionMin: { fontFamily: fonts.bold, fontSize: 14, color: colors.text },
-});
+}));

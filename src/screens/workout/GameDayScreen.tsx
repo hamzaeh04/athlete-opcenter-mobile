@@ -1,10 +1,10 @@
 import { useState } from 'react';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { Pressable, Text, View } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 
 import type { RootStackParamList } from '../../navigation/types';
-import { colors, fonts, radii } from '../../theme';
+import { fonts, radii, makeStyles, useTheme } from '../../theme';
 import { OutlineButton, PrimaryButton } from '../../components/ui';
 import { AppScreen, Card } from '../../components/app';
 import { Badge, IconTile, Segmented } from '../../components/onboarding';
@@ -17,6 +17,8 @@ type Props = NativeStackScreenProps<RootStackParamList, 'GameDay'>;
 type Plan = 'pregame' | 'rest';
 
 export default function GameDayScreen({ navigation, route }: Props) {
+  const { colors } = useTheme();
+  const s = useStyles();
   const { state: profile } = useOnboarding();
   const [plan, setPlan] = useState<Plan>('pregame');
   const throwsBall = profile.sports.length === 0 || profile.sports.some((s) => s === 'baseball' || s === 'softball');
@@ -36,7 +38,7 @@ export default function GameDayScreen({ navigation, route }: Props) {
       }
     >
       <LinearGradient
-        colors={['#3a0f12', '#1a0a0c', colors.surface]}
+        colors={[colors.gameStart, colors.gameMid, colors.surface]}
         locations={[0, 0.55, 1]}
         start={{ x: 0.33, y: 0 }}
         end={{ x: 0.67, y: 1 }}
@@ -112,6 +114,7 @@ function Row({
   right?: React.ReactNode;
   onPress?: () => void;
 }) {
+  const s = useStyles();
   return (
     <Pressable onPress={onPress} disabled={!onPress} style={s.row}>
       <IconTile size={42} radius={radii.md}>
@@ -126,7 +129,7 @@ function Row({
   );
 }
 
-const s = StyleSheet.create({
+const useStyles = makeStyles((colors) => ({
   hero: { borderRadius: 20, borderWidth: 1, borderColor: 'rgba(229,72,77,0.45)', padding: 18, overflow: 'hidden' },
   watermark: { position: 'absolute', right: -6, top: -6, opacity: 0.18 },
   live: {
@@ -143,7 +146,7 @@ const s = StyleSheet.create({
   liveText: { fontFamily: fonts.bold, fontSize: 11, letterSpacing: 0.3, color: colors.dangerText },
   match: { fontFamily: fonts.black, fontSize: 26, letterSpacing: -0.4, color: colors.text, paddingTop: 10 },
   source: { flexDirection: 'row', alignItems: 'center', gap: 6, paddingTop: 4 },
-  sourceText: { fontFamily: fonts.regular, fontSize: 13, color: '#c8a8a8' },
+  sourceText: { fontFamily: fonts.regular, fontSize: 13, color: colors.dangerSoft },
 
   section: { fontFamily: fonts.extrabold, fontSize: 16, color: colors.text, paddingTop: 14, paddingBottom: 10 },
 
@@ -166,4 +169,4 @@ const s = StyleSheet.create({
   note: { flexDirection: 'row', alignItems: 'center', gap: 8, paddingTop: 4, paddingBottom: 16 },
   noteText: { fontFamily: fonts.regular, fontSize: 13, color: colors.textCaption },
   recovery: { fontFamily: fonts.regular, fontSize: 14, color: colors.text },
-});
+}));

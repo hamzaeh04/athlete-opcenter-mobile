@@ -1,19 +1,19 @@
-import { Alert, Linking, Pressable, StyleSheet, Text, View } from 'react-native';
+import { Alert, Linking, Pressable, Text, View } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 import Constants from 'expo-constants';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 
 import type { RootStackParamList } from '../../navigation/types';
-import { colors, fonts, goldDiagonal } from '../../theme';
+import { fonts, goldDiagonal, makeStyles, useTheme, type ThemePreference } from '../../theme';
 import { AppScreen, Card, GlowCard } from '../../components/app';
-import { Badge } from '../../components/onboarding';
+import { Badge, Segmented } from '../../components/onboarding';
 import { SPORTS, useOnboarding } from '../../state/onboarding';
 import { useAccount } from '../../state/account';
 import { useSession } from '../../state/session';
 import { useTraining } from '../../state/training';
 import { formatHeight, formatWeight, parseHeight, parseWeight } from '../../state/units';
 import type { IconComponent } from '../../assets/icons';
-import { SetBell, SetChevron, SetCrown, SetDoc, SetLogout, SetRuler, SetShield, SetTrash, SetUser } from '../../assets/icons';
+import { SetBell, SetChevron, SetCrown, SetDoc, SetLogout, SetRuler, SetShield, SetTrash, SetUser, SunGold } from '../../assets/icons';
 
 type Props = NativeStackScreenProps<RootStackParamList, 'Settings'>;
 
@@ -21,11 +21,19 @@ type Props = NativeStackScreenProps<RootStackParamList, 'Settings'>;
 const TERMS_URL = 'https://athleteopcenter.com/terms';
 const PRIVACY_URL = 'https://athleteopcenter.com/privacy';
 
+const THEMES: { value: ThemePreference; label: string }[] = [
+  { value: 'dark', label: 'Dark' },
+  { value: 'light', label: 'Light' },
+  { value: 'system', label: 'System' },
+];
+
 const SHORT_POSITION: Record<string, string> = { Midfielder: 'Mid', Defender: 'Def', Forward: 'Fwd' };
 
 export default function SettingsScreen({ navigation }: Props) {
+  const s = useStyles();
   const { state: profile, update } = useOnboarding();
   const { state: account } = useAccount();
+  const { preference, setPreference } = useTheme();
   const session = useSession();
   const email = session.me?.user.email ?? '';
   const { pending } = useTraining();
@@ -117,6 +125,13 @@ export default function SettingsScreen({ navigation }: Props) {
           onPress={toggleUnits}
           divided
         />
+        <View style={[s.row, s.divided]}>
+          <View style={s.rowIcon}>
+            <SunGold width={17} height={17} />
+          </View>
+          <Text style={s.rowLabel}>Appearance</Text>
+        </View>
+        <Segmented options={THEMES} value={preference} onChange={setPreference} compact style={s.themes} />
       </Section>
 
       <Section title="Subscription">
@@ -145,6 +160,7 @@ export default function SettingsScreen({ navigation }: Props) {
 }
 
 function Section({ title, children }: { title: string; children: React.ReactNode }) {
+  const s = useStyles();
   return (
     <>
       <Text style={s.section}>{title}</Text>
@@ -154,6 +170,8 @@ function Section({ title, children }: { title: string; children: React.ReactNode
 }
 
 function StatusBadge({ label, ok }: { label: string; ok: boolean }) {
+  const { colors } = useTheme();
+  const s = useStyles();
   return (
     <View style={[s.status, !ok && { backgroundColor: colors.chip }]}>
       <Text style={[s.statusText, !ok && { color: colors.textMuted }]}>{label}</Text>
@@ -182,6 +200,8 @@ function Row({
   wrap?: boolean;
   chevron?: boolean;
 }) {
+  const { colors } = useTheme();
+  const s = useStyles();
   return (
     <Pressable onPress={onPress} style={[s.row, divided && s.divided]}>
       <View style={s.rowIcon}>
@@ -198,10 +218,10 @@ function Row({
   );
 }
 
-const s = StyleSheet.create({
+const useStyles = makeStyles((colors) => ({
   profile: { flexDirection: 'row', alignItems: 'center', gap: 14, padding: 16 },
   avatar: { width: 60, height: 60, borderRadius: 30, alignItems: 'center', justifyContent: 'center' },
-  avatarText: { fontFamily: fonts.black, fontSize: 22, color: colors.bg },
+  avatarText: { fontFamily: fonts.black, fontSize: 22, color: colors.onGold },
   name: { fontFamily: fonts.extrabold, fontSize: 19, color: colors.gold },
   email: { fontFamily: fonts.regular, fontSize: 13, color: colors.textWarm, paddingTop: 2 },
   badges: { flexDirection: 'row', flexWrap: 'wrap', gap: 6, paddingTop: 6 },
@@ -209,10 +229,11 @@ const s = StyleSheet.create({
   row: { minHeight: 48, flexDirection: 'row', alignItems: 'center', gap: 14 },
   divided: { borderTopWidth: 1, borderTopColor: colors.divider },
   rowIcon: { width: 34, height: 34, borderRadius: 10, backgroundColor: colors.chip, alignItems: 'center', justifyContent: 'center' },
+  themes: { marginBottom: 14 },
   rowLabel: { fontFamily: fonts.semibold, fontSize: 16, color: colors.text },
   rowValue: { fontFamily: fonts.regular, fontSize: 14, color: colors.textCaption },
   status: { height: 24, paddingHorizontal: 10, borderRadius: 12, backgroundColor: 'rgba(52,168,83,0.14)', justifyContent: 'center' },
   statusText: { fontFamily: fonts.bold, fontSize: 11, letterSpacing: 0.3, color: colors.success },
   version: { fontFamily: fonts.regular, fontSize: 12, color: colors.textFaint, textAlign: 'center', paddingTop: 10 },
-});
+}));
 

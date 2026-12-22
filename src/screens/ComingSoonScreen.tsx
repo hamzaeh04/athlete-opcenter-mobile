@@ -2,8 +2,8 @@ import { Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useNavigation, useRoute } from '@react-navigation/native';
 
-import { colors } from '../theme';
-import { NavHeader, Screen, Spacer, styles as ui } from '../components/ui';
+import { useTheme } from '../theme';
+import { NavHeader, Screen, Spacer, useUiStyles } from '../components/ui';
 
 const TITLES: Record<string, string> = {
   Settings: 'Settings',
@@ -12,6 +12,8 @@ const TITLES: Record<string, string> = {
 
 /** Placeholder for sections still being built from the Figma file. */
 export default function ComingSoonScreen() {
+  const { colors } = useTheme();
+  const ui = useUiStyles();
   const navigation = useNavigation();
   const route = useRoute();
   const title = TITLES[route.name] ?? route.name;

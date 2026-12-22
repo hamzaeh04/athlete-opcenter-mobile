@@ -1,10 +1,10 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { Alert, Linking, Platform, Pressable, StyleSheet, Text, View } from 'react-native';
+import { Alert, Linking, Platform, Pressable, Text, View } from 'react-native';
 import { useFocusEffect } from '@react-navigation/native';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 
 import type { RootStackParamList } from '../../navigation/types';
-import { colors, fonts } from '../../theme';
+import { fonts, makeStyles } from '../../theme';
 import { OutlineButton } from '../../components/ui';
 import { AppScreen, Card, GlowCard, LinkText } from '../../components/app';
 import { errorMessage, useSession } from '../../state/session';
@@ -27,6 +27,7 @@ const STORE_NAMES: Record<string, string> = {
 };
 
 export default function SubscriptionScreen({ navigation }: Props) {
+  const s = useStyles();
   const { state, restorePurchases } = useAccount();
   const { refresh } = useSession();
   const [restoring, setRestoring] = useState(false);
@@ -151,7 +152,7 @@ export default function SubscriptionScreen({ navigation }: Props) {
   );
 }
 
-const s = StyleSheet.create({
+const useStyles = makeStyles((colors) => ({
   rowBetween: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
   planName: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   planTitle: { fontFamily: fonts.extrabold, fontSize: 16, color: colors.gold },
@@ -184,4 +185,4 @@ const s = StyleSheet.create({
     justifyContent: 'center',
   },
   goldOutlineText: { fontFamily: fonts.extrabold, fontSize: 13, letterSpacing: 0.2, color: colors.gold },
-});
+}));

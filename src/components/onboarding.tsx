@@ -1,9 +1,9 @@
 import { ReactNode } from 'react';
-import { KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleProp, StyleSheet, Text, View, ViewStyle } from 'react-native';
+import { KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleProp, Text, View, ViewStyle } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { colors, fonts, goldDiagonal, goldHorizontal, radii } from '../theme';
+import { fonts, goldDiagonal, goldHorizontal, radii, makeStyles, useTheme } from '../theme';
 import { CheckMd, ChevronLeft } from '../assets/icons';
 import { haptic, useKeyboardVisible } from '../ux/feedback';
 
@@ -21,6 +21,8 @@ export function StepScreen({
   footer: ReactNode;
   children: ReactNode;
 }) {
+  const { colors } = useTheme();
+  const s = useStyles();
   const insets = useSafeAreaInsets();
   const typing = useKeyboardVisible();
   return (
@@ -62,6 +64,7 @@ export function StepScreen({
 }
 
 export function StepTitle({ title, subtitle, gap = 20 }: { title: string; subtitle?: string; gap?: number }) {
+  const s = useStyles();
   return (
     <View style={{ paddingBottom: gap }}>
       <Text style={s.h1}>{title}</Text>
@@ -72,8 +75,10 @@ export function StepTitle({ title, subtitle, gap = 20 }: { title: string; subtit
 
 /** 24px rounded-square checkbox; gold gradient fill with check when on. */
 export function GoldCheck({ checked }: { checked: boolean }) {
+  const { colors } = useTheme();
+  const s = useStyles();
   return checked ? (
-    <LinearGradient {...goldDiagonal} style={[s.check, { borderColor: colors.gold }]}>
+    <LinearGradient {...goldDiagonal} style={[s.check, { borderColor: colors.goldFill }]}>
       <CheckMd width={16} height={16} />
     </LinearGradient>
   ) : (
@@ -83,6 +88,8 @@ export function GoldCheck({ checked }: { checked: boolean }) {
 
 /** 24px radio circle with 12px gold dot when selected. */
 export function Radio({ selected }: { selected: boolean }) {
+  const { colors } = useTheme();
+  const s = useStyles();
   return (
     <View style={[s.radio, selected && { borderColor: colors.gold }]}>
       {selected ? <View style={s.radioDot} /> : null}
@@ -102,6 +109,8 @@ export function SelectCard({
   style?: StyleProp<ViewStyle>;
   children: ReactNode;
 }) {
+  const { colors } = useTheme();
+  const s = useStyles();
   return (
     <Pressable
       onPress={() => {
@@ -119,6 +128,7 @@ export function SelectCard({
 
 /** Gold-tinted square holding a sport/goal icon. */
 export function IconTile({ size, radius, children }: { size: number; radius: number; children: ReactNode }) {
+  const s = useStyles();
   return <View style={[s.tile, { width: size, height: size, borderRadius: radius }]}>{children}</View>;
 }
 
@@ -137,6 +147,8 @@ export function Chip({
   dashed?: boolean;
   dim?: number;
 }) {
+  const { colors } = useTheme();
+  const s = useStyles();
   const box = size === 'md' ? s.chipMd : s.chipSm;
   const press = onPress
     ? () => {
@@ -148,8 +160,8 @@ export function Chip({
   if (selected) {
     return (
       <Pressable onPress={press} accessibilityRole="button" accessibilityState={{ selected: true }}>
-        <LinearGradient {...goldDiagonal} style={[box, { borderColor: colors.gold }]}>
-          <Text style={[text, { fontFamily: fonts.extrabold, color: colors.bg }]}>{label}</Text>
+        <LinearGradient {...goldDiagonal} style={[box, { borderColor: colors.goldFill }]}>
+          <Text style={[text, { fontFamily: fonts.extrabold, color: colors.onGold }]}>{label}</Text>
         </LinearGradient>
       </Pressable>
     );
@@ -167,6 +179,8 @@ export function Chip({
 }
 
 export function Badge({ label, tone = 'muted' }: { label: string; tone?: 'muted' | 'gold' }) {
+  const { colors } = useTheme();
+  const s = useStyles();
   const gold = tone === 'gold';
   return (
     <View style={[s.badge, gold && { backgroundColor: colors.goldTint, borderWidth: 1, borderColor: 'rgba(212,160,23,0.3)' }]}>
@@ -193,6 +207,8 @@ export function Segmented<T extends string>({
   height?: number;
   fontSize?: number;
 }) {
+  const { colors } = useTheme();
+  const s = useStyles();
   const h = height ?? (compact ? 34 : 40);
   const fs = fontSize ? { fontSize } : null;
   return (
@@ -200,7 +216,7 @@ export function Segmented<T extends string>({
       {options.map((o) =>
         o.value === value ? (
           <LinearGradient key={o.value} {...goldDiagonal} style={[s.segOpt, { height: h }]}>
-            <Text style={[s.segText, fs, { fontFamily: fonts.extrabold, color: colors.bg }]}>{o.label}</Text>
+            <Text style={[s.segText, fs, { fontFamily: fonts.extrabold, color: colors.onGold }]}>{o.label}</Text>
           </LinearGradient>
         ) : (
           <Pressable
@@ -221,6 +237,7 @@ export function Segmented<T extends string>({
 }
 
 export function SectionLabel({ children, style }: { children: string; style?: StyleProp<ViewStyle> }) {
+  const s = useStyles();
   return (
     <View style={style}>
       <Text style={s.label}>{children}</Text>
@@ -228,11 +245,11 @@ export function SectionLabel({ children, style }: { children: string; style?: St
   );
 }
 
-export const onboardingStyles = StyleSheet.create({
+export const useOnboardingStyles = makeStyles((colors) => ({
   eyebrow: { fontFamily: fonts.extrabold, fontSize: 11, letterSpacing: 1.8, textTransform: 'uppercase', color: colors.gold },
-});
+}));
 
-const s = StyleSheet.create({
+const useStyles = makeStyles((colors) => ({
   screen: { flex: 1, backgroundColor: colors.bg },
   top: { paddingTop: 6, paddingHorizontal: 24 },
   topRow: { height: 40, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
@@ -279,7 +296,7 @@ const s = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
-  radioDot: { width: 12, height: 12, borderRadius: 6, backgroundColor: colors.gold },
+  radioDot: { width: 12, height: 12, borderRadius: 6, backgroundColor: colors.goldFill },
 
   card: { backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.divider, borderRadius: radii.card },
   tile: {
@@ -310,4 +327,4 @@ const s = StyleSheet.create({
   segText: { fontFamily: fonts.semibold, fontSize: 14, color: colors.textMuted },
 
   label: { fontFamily: fonts.semibold, fontSize: 12, letterSpacing: 0.8, textTransform: 'uppercase', color: colors.textMuted },
-});
+}));

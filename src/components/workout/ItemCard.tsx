@@ -1,9 +1,9 @@
 import { useEffect, useRef, useState } from 'react';
-import { Alert, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
+import { Alert, Pressable, Text, TextInput, View } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 
 import type { ItemState, PlannedItem, RpeRating, SetLog, SkipReason } from '../../api/workoutTypes';
-import { colors, fonts, goldDiagonal, radii } from '../../theme';
+import { fonts, goldDiagonal, radii, makeStyles, useTheme } from '../../theme';
 import { IconSquare } from '../app';
 import { CheckSm, ChevronRightSm, PlayGold, Swap } from '../../assets/icons';
 import { animateLayout, haptic } from '../../ux/feedback';
@@ -151,6 +151,8 @@ export function ItemCard({
   onSwap?: () => void;
   onVideo: () => void;
 }) {
+  const { colors } = useTheme();
+  const s = useStyles();
   const done = state?.status === 'done';
   const skipped = state?.status === 'skipped';
   const name = state?.swappedTo?.name ?? item.name;
@@ -342,6 +344,8 @@ function SetRows({
   onLog: (sets: SetInput[]) => void;
   onDelete: (index: number, side: 'left' | 'right' | null) => void;
 }) {
+  const { colors } = useTheme();
+  const s = useStyles();
   const rx = item.prescription;
   const sides = sidesOf(kind, rx);
   const [weights, setWeightsState] = useState<Record<string, string>>(() => draft?.weights ?? {});
@@ -577,8 +581,10 @@ function SetRows({
 
 /** The tick box; `highlight` marks the next set to do. */
 function Check({ checked, highlight = false }: { checked: boolean; highlight?: boolean }) {
+  const { colors } = useTheme();
+  const s = useStyles();
   return checked ? (
-    <LinearGradient {...goldDiagonal} style={[s.check, { borderColor: colors.gold }]}>
+    <LinearGradient {...goldDiagonal} style={[s.check, { borderColor: colors.goldFill }]}>
       <CheckSm width={14} height={14} />
     </LinearGradient>
   ) : (
@@ -586,7 +592,7 @@ function Check({ checked, highlight = false }: { checked: boolean; highlight?: b
   );
 }
 
-const s = StyleSheet.create({
+const useStyles = makeStyles((colors) => ({
   divided: { borderTopWidth: 1, borderTopColor: colors.divider, marginTop: 14 },
   compact: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingTop: 12 },
   compactBody: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: 4 },
@@ -658,4 +664,4 @@ const s = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
-});
+}));

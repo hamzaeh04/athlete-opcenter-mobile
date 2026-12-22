@@ -1,11 +1,11 @@
 import { useEffect, useState } from 'react';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { Pressable, Text, View } from 'react-native';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 
 import { EMAIL_ERROR, isEmail } from './email';
 import type { RootStackParamList } from '../../navigation/types';
-import { colors, fonts } from '../../theme';
-import { Card, FormError, NavHeader, OutlineButton, PrimaryButton, Screen, Spacer, TextField, styles as ui } from '../../components/ui';
+import { fonts, makeStyles } from '../../theme';
+import { Card, FormError, NavHeader, OutlineButton, PrimaryButton, Screen, Spacer, TextField, useUiStyles } from '../../components/ui';
 import { errorMessage, useSession } from '../../state/session';
 import { Mail, MailGold, ClockSm as Clock } from '../../assets/icons';
 
@@ -14,6 +14,8 @@ type Props = NativeStackScreenProps<RootStackParamList, 'ForgotPassword'>;
 const RESEND_SECONDS = 45;
 
 export default function ForgotPasswordScreen({ navigation }: Props) {
+  const ui = useUiStyles();
+  const s = useStyles();
   const session = useSession();
   const [email, setEmail] = useState('');
   const [sent, setSent] = useState(false);
@@ -109,7 +111,7 @@ export default function ForgotPasswordScreen({ navigation }: Props) {
   );
 }
 
-const s = StyleSheet.create({
+const useStyles = makeStyles((colors) => ({
   card: { alignItems: 'center', paddingHorizontal: 22, paddingVertical: 26 },
   iconWrap: {
     width: 64,
@@ -123,4 +125,4 @@ const s = StyleSheet.create({
   },
   title: { fontFamily: fonts.extrabold, fontSize: 19, color: colors.text, textAlign: 'center', paddingTop: 16 },
   body: { fontFamily: fonts.regular, fontSize: 14, lineHeight: 21, color: colors.textMuted, textAlign: 'center', paddingTop: 8 },
-});
+}));
